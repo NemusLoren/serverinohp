@@ -1,0 +1,36 @@
+/* ==========================================================================
+   Stesso linguaggio visivo della Todo (card, bordi, campi, bottoni) su tutte le schede.
+   Caricato per ultimo: usa i token di app.css.
+   ========================================================================== */
+
+body { font-family: var(--font-sans); }
+
+.hs-top { border-bottom: 1px solid var(--border-strong); }
+.hs-link.is-active { background: var(--accent-soft); color: var(--accent); }
+
+.widget,
+.stat,
+.form-stack,
+.status-card,
+.login-card,
+.msg-table {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.quick a {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.quick a:hover { background: var(--bg-active); border-color: var(--accent); }
+
+.msg-table th { background: var(--bg-surface-2); }
+
+.hs-title { letter-spacing: -0.01em; }
+
+.btn { min-height: 40px; }
+.btn-sm { min-height: 32px; }
+.input, .select, .textarea { min-height: 40px; }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 // Azioni POST della dashboard: coda messaggi, annullamento, contatti, logout.
 require __DIR__ . '/../lib/db.php';
 require __DIR__ . '/../lib/web.php';
+require __DIR__ . '/../lib/bedrock.php';
 
 bootstrap_session();
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -116,6 +117,32 @@ if ($action === 'event_delete') {
     $st = $pdo->prepare('DELETE FROM events WHERE id = ?');
     $st->execute([(int)($_POST['id'] ?? 0)]);
     go('index.php');
+}
+
+if ($action === 'bedrock_save') {
+    $region = (string)($_POST['region'] ?? '');
+    $model = trim((string)($_POST['model'] ?? ''));
+    if (!array_key_exists($region, BEDROCK_REGIONS) || $model === '') {
+        $_SESSION['flash'] = ['ok' => false, 'msg' => 'Scegli una regione e un modello.'];
+        go('settings.php');
+    }
+    state_set('bedrock_region', $region);
+    state_set('bedrock_model', $model);
+    $_SESSION['flash'] = ['ok' => true, 'msg' => 'Impostazioni salvate.'];
+    go('settings.php');
+}
+
+if ($action === 'bedrock_test') {
+    $region = (string)($_POST['region'] ?? '');
+    $model = trim((string)($_POST['model'] ?? ''));
+    $prompt = trim((string)($_POST['prompt'] ?? ''));
+    try {
+        $r = bedrock_converse($region, $model, mb_substr($prompt, 0, 200));
+        $_SESSION['flash'] = ['ok' => true, 'msg' => 'Risposta: “' . $r['text'] . '” (' . $r['ms'] . ' ms, ' . $region . ')'];
+    } catch (Throwable $e) {
+        $_SESSION['flash'] = ['ok' => false, 'msg' => 'Test fallito: ' . $e->getMessage()];
+    }
+    go('settings.php');
 }
 
 go('index.php');

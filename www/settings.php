@@ -1,0 +1,111 @@
+<?php
+declare(strict_types=1);
+
+// Impostazioni globali della Home: configurazione Bedrock, scelta regione e modello, test.
+require __DIR__ . '/../lib/db.php';
+require __DIR__ . '/../lib/web.php';
+require __DIR__ . '/../lib/bedrock.php';
+require_login();
+
+$title = 'Impostazioni';
+$active = 'settings';
+
+$region = state_get('bedrock_region', 'eu-central-1');
+if (!array_key_exists($region, BEDROCK_REGIONS)) {
+    $region = 'eu-central-1';
+}
+$model = state_get('bedrock_model', '');
+$keyOk = bedrock_key_present();
+
+// Regione scelta nel form (se diversa da quella salvata, si caricano i modelli di quella).
+$viewRegion = (string)($_GET['region'] ?? $region);
+if (!array_key_exists($viewRegion, BEDROCK_REGIONS)) {
+    $viewRegion = $region;
+}
+
+$models = [];
+$modelsErr = '';
+if ($keyOk) {
+    try {
+        $models = bedrock_models($viewRegion);
+    } catch (Throwable $e) {
+        $modelsErr = $e->getMessage();
+    }
+} else {
+    $modelsErr = 'Chiave mancante: aggiungi BEDROCK_API_KEY in /etc/home-dashboard/env sul server.';
+}
+
+// Esito dell'ultima azione (salvataggio o test), passato dalla sessione.
+$flash = $_SESSION['flash'] ?? null;
+unset($_SESSION['flash']);
+
+require __DIR__ . '/partials/head.php';
+require __DIR__ . '/partials/page_top.php';
+?>
+
+<?php if ($flash): ?>
+  <p class="<?= $flash['ok'] ? 'flash-ok' : 'flash-err' ?>"><?= h($flash['msg']) ?></p>
+<?php endif; ?>
+
+<section class="widget">
+  <div class="widget-head">
+    <h2 class="widget-title">Amazon Bedrock</h2>
+    <span class="msg-tag"><?= $keyOk ? 'chiave presente' : 'chiave mancante' ?></span>
+  </div>
+  <p class="muted" style="margin:0">La chiave non viene mai mostrata né salvata nel database: resta nel file <code>/etc/home-dashboard/env</code> sul server.</p>
+
+  <!-- 1. Scelta regione: ricarica l'elenco dei modelli di quella regione -->
+  <form method="get" action="settings.php" class="inline-form">
+    <label style="display:grid;gap:6px;flex:1">Regione
+      <select class="select" name="region">
+        <?php foreach (BEDROCK_REGIONS as $code => $label): ?>
+          <option value="<?= h($code) ?>"<?= $code === $viewRegion ? ' selected' : '' ?>><?= h($code) ?> — <?= h($label) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <button class="btn btn-secondary" type="submit">Carica modelli</button>
+  </form>
+
+  <?php if ($modelsErr): ?>
+    <p class="flash-err"><?= h($modelsErr) ?></p>
+  <?php endif; ?>
+
+  <!-- 2. Salvataggio regione e modello predefinito -->
+  <form method="post" action="actions.php" class="inline-form">
+    <input type="hidden" name="action" value="bedrock_save">
+    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+    <input type="hidden" name="region" value="<?= h($viewRegion) ?>">
+    <label style="display:grid;gap:6px;flex:1">Modello predefinito
+      <select class="select" name="model" <?= $models ? '' : 'disabled' ?>>
+        <?php foreach ($models as $m): ?>
+          <option value="<?= h($m['id']) ?>"<?= $m['id'] === $model && $viewRegion === $region ? ' selected' : '' ?>><?= h($m['name']) ?></option>
+        <?php endforeach; ?>
+        <?php if (!$models): ?><option value="">— nessun modello disponibile —</option><?php endif; ?>
+      </select>
+    </label>
+    <button class="btn btn-primary" type="submit" <?= $models ? '' : 'disabled' ?>>Salva come predefinito</button>
+  </form>
+  <p class="muted" style="margin:0">Salvato ora: <strong><?= h($region) ?></strong><?= $model ? ' · ' . h($model) : '' ?></p>
+</section>
+
+<!-- 3. Test reale del modello scelto -->
+<section class="widget">
+  <div class="widget-head">
+    <h2 class="widget-title">Test del modello</h2>
+  </div>
+  <form method="post" action="actions.php" class="inline-form">
+    <input type="hidden" name="action" value="bedrock_test">
+    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+    <input type="hidden" name="region" value="<?= h($viewRegion) ?>">
+    <select class="select" name="model" <?= $models ? '' : 'disabled' ?>>
+      <?php foreach ($models as $m): ?>
+        <option value="<?= h($m['id']) ?>"><?= h($m['name']) ?></option>
+      <?php endforeach; ?>
+    </select>
+    <input class="input" name="prompt" maxlength="200" value="Rispondi solo con la parola OK." required>
+    <button class="btn btn-primary" type="submit" <?= $models ? '' : 'disabled' ?>>Testa</button>
+  </form>
+  <p class="muted" style="margin:0">Se il test fallisce con un errore di accesso, abilita il modello nella console AWS Bedrock (sezione Model access) per quella regione.</p>
+</section>
+
+<?php require __DIR__ . '/partials/page_bottom.php'; ?>
