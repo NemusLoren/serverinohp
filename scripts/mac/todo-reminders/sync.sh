@@ -31,7 +31,7 @@ if [ ! -f "$TODO" ]; then
 fi
 
 /usr/bin/python3 "$HERE/plan.py" "$TODO" "$MAP" "$PLAN"
-OUT="$(/usr/bin/osascript -l JavaScript "$HERE/apply.js" "$PLAN" "$MAP" $DRY)"
+OUT="$(/usr/bin/osascript -l JavaScript "$HERE/apply.js" "$PLAN" $DRY)"
 if [ -z "$DRY" ]; then
   # salva la mappa id attività -> promemoria, così il run successivo aggiorna invece di duplicare
   printf '%s' "$OUT" | /usr/bin/python3 -c 'import json,sys; d=json.load(sys.stdin); json.dump(d["map"], open(sys.argv[1],"w"), indent=1); print(d["summary"])' "$MAP"

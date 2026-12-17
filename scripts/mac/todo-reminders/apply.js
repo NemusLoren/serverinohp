@@ -1,30 +1,15 @@
-#!/usr/bin/env osascript -l JavaScript
 // Applica il piano a Promemoria di macOS (lista "Todo Hub").
-// Uso: osascript -l JavaScript apply.js <piano.json> <mappa.json> [--dry]
-// Con --dry non modifica nulla: stampa soltanto cosa farebbe.
+// Uso: osascript -l JavaScript apply.js <piano.json> [--dry]
+// Stampa su stdout un JSON: { map, summary }. sync.sh salva la mappa.
+// Scrive su Promemoria SOLO se un'attività è nuova o è cambiata (impronta "h"):
+// ogni scrittura su Promemoria è lenta, quindi non riscriviamo il resto.
 
-function readText(path) {
-  const app = Application.currentApplication();
-  app.includeStandardAdditions = true;
-  return app.read(Path(path));
-}
-function writeText(path, text) {
-  const app = Application.currentApplication();
-  app.includeStandardAdditions = true;
-  app.write(text, { to: Path(path) });
-}
-
-function dueToDate(iso) {
-  if (!iso) return null;
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d, 9, 0, 0); // promemoria alle 9:00 del giorno di scadenza
-}
-
-function run(argv) {  // risultato: JSON con la mappa aggiornata e il riepilogo (stdout)
+function run(argv) {
   const planPath = argv[0];
-  const mapPath = argv[1];
   const dry = argv.indexOf("--dry") !== -1;
-  const plan = JSON.parse(readText(planPath));
+  const app = Application.currentApplication();
+  app.includeStandardAdditions = true;
+  const plan = JSON.parse(app.read(Path(planPath)));
   const mapping = plan.map || {};
   const rem = Application("Reminders");
 
@@ -34,56 +19,58 @@ function run(argv) {  // risultato: JSON con la mappa aggiornata e il riepilogo 
     list = rem.make({ new: "list", withProperties: { name: plan.listName } });
   }
 
-  const log = [];
-  let created = 0, updated = 0, removed = 0;
+  // Lettura per posizione dentro la lista: più rapida della ricerca per ID.
+  const items = list ? list.reminders() : [];
+  const itemIds = list ? list.reminders.id() : [];
+  const indexById = {};
+  for (let i = 0; i < itemIds.length; i++) indexById[itemIds[i]] = i;
+  const findReminder = (id) => (id && indexById.hasOwnProperty(id) ? items[indexById[id]] : null);
 
-  // Una sola lettura dei promemoria della lista: molto più rapida che cercare per ID uno alla volta.
-  const existingIds = {};
-  if (list) {
-    const ids = list.reminders.id();
-    for (let i = 0; i < ids.length; i++) existingIds[ids[i]] = true;
-  }
-  function findReminder(id) {
-    return id && existingIds.hasOwnProperty(id) ? rem.reminders.byId(id) : null;
-  }
+  const seen = {};
+  let created = 0, updated = 0, removed = 0, unchanged = 0;
 
   for (const it of plan.items) {
-    const existing = findReminder(it.reminderId);
-    const props = {
-      name: it.name,
-      body: it.body,
-      priority: it.priority,
-      completed: it.completed,
-    };
-    const due = dueToDate(it.due);
-    if (due) props.dueDate = due;
+    seen[it.taskId] = true;
+    const prev = mapping[it.taskId] || {};
+    const existing = findReminder(prev.id);
+    if (existing && prev.h === it.h) { unchanged++; continue; }
+
+    let due = null;
+    if (it.due) {
+      const [y, m, d] = it.due.split("-").map(Number);
+      due = new Date(y, m - 1, d, 9, 0, 0); // promemoria alle 9:00 del giorno di scadenza
+    }
 
     if (existing) {
-      if (dry) { log.push("aggiorno: " + it.name); updated++; continue; }
-      existing.name = props.name;
-      existing.body = props.body;
-      existing.priority = props.priority;
-      existing.completed = props.completed;
-      if (due) existing.dueDate = due;
+      if (!dry) {
+        existing.name = it.name;
+        existing.body = it.body;
+        existing.priority = it.priority;
+        existing.completed = it.completed;
+        if (due) existing.dueDate = due;
+        mapping[it.taskId] = { id: prev.id, h: it.h };
+      }
       updated++;
     } else {
-      if (dry) { log.push("creo: " + it.name); created++; continue; }
-      const r = rem.make({ new: "reminder", at: list, withProperties: props });
-      mapping[it.taskId] = r.id();
+      if (!dry) {
+        const props = { name: it.name, body: it.body, priority: it.priority, completed: it.completed };
+        if (due) props.dueDate = due;
+        const r = rem.make({ new: "reminder", at: list, withProperties: props });
+        mapping[it.taskId] = { id: r.id(), h: it.h };
+      }
       created++;
     }
-    if (!dry) mapping[it.taskId] = mapping[it.taskId] || it.reminderId;
   }
 
-  for (const rm of plan.removals) {
-    const r = findReminder(rm.reminderId);
-    if (dry) { log.push("rimuovo: " + rm.taskId); removed++; continue; }
-    if (r) { rem.delete(r); removed++; }
-    delete mapping[rm.taskId];
+  for (const taskId of Object.keys(mapping)) {
+    if (seen[taskId]) continue;
+    const r = findReminder(mapping[taskId].id);
+    if (!dry && r) rem.delete(r);
+    if (!dry) delete mapping[taskId];
+    removed++;
   }
 
-  if (dry) {
-    return log.join("\n") + `\n(dry-run) creare ${created}, aggiornare ${updated}, rimuovere ${removed}`;
-  }
-  return JSON.stringify({ map: mapping, summary: `creati ${created}, aggiornati ${updated}, rimossi ${removed}` });
+  const summary = `creati ${created}, aggiornati ${updated}, invariati ${unchanged}, rimossi ${removed}`;
+  if (dry) return summary + " (dry-run, nulla scritto)";
+  return JSON.stringify({ map: mapping, summary: summary });
 }

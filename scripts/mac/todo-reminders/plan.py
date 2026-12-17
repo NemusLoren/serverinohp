@@ -4,6 +4,7 @@
 Non tocca Promemoria: scrive solo un piano JSON. Lo applica apply.js.
 Uso: plan.py <todo.json> <mappa.json> <piano.json>
 """
+import hashlib
 import json
 import os
 import sys
@@ -24,7 +25,8 @@ def main():
     if not data:
         print("todo.json assente: niente da fare")
         return 0
-    mapping = load(map_path, {})  # id attività Todo -> id promemoria macOS
+    raw = load(map_path, {})  # id attività Todo -> {id promemoria, h impronta}
+    mapping = {k: (v if isinstance(v, dict) else {"id": v, "h": ""}) for k, v in raw.items()}
 
     lists = {l["id"]: l.get("name", "") for l in data.get("lists", [])}
     items = []
@@ -36,18 +38,20 @@ def main():
         seen.add(tid)
         due = t.get("dueDate") or ""
         notes = (t.get("notes") or "").strip()
+        payload = json.dumps([t.get("title", ""), notes, due, PRIORITY.get(t.get("priority"), 5), bool(t.get("completed")), lists.get(t.get("listId"), "")], ensure_ascii=False)
         items.append({
+            "h": hashlib.sha1(payload.encode("utf-8")).hexdigest(),
             "taskId": tid,
             "name": t.get("title", "(senza titolo)"),
             "body": ("Lista: " + lists.get(t.get("listId"), "") + "\n" + notes).strip() + "\n\ntodo:" + tid,
             "due": due if due[:4].isdigit() else "",
             "priority": PRIORITY.get(t.get("priority"), 5),
             "completed": bool(t.get("completed")),
-            "reminderId": mapping.get(tid, ""),
+            "reminderId": mapping.get(tid, {}).get("id", ""),
         })
 
     # Promemoria di attività eliminate o archiviate: da rimuovere.
-    removals = [{"taskId": k, "reminderId": v} for k, v in mapping.items() if k not in seen and v]
+    removals = [{"taskId": k, "reminderId": v.get("id", "")} for k, v in mapping.items() if k not in seen and v.get("id")]
 
     plan = {"listName": "Todo Hub", "items": items, "removals": removals, "map": mapping}
     with open(out_path, "w", encoding="utf-8") as f:
