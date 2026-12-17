@@ -1,7 +1,7 @@
 // Worker WhatsApp (libreria non ufficiale Baileys). Collegamento via QR come "dispositivo collegato".
 // ATTENZIONE: viola i termini di WhatsApp; il numero può essere bloccato. Vedi CLAUDE.md.
 // Stato e QR vengono salvati nella tabella state, così la dashboard (whatsapp.php) li mostra.
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers } from '@whiskeysockets/baileys';
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
 import { DatabaseSync } from 'node:sqlite';
 import pino from 'pino';
 import QRCode from 'qrcode';
@@ -39,7 +39,9 @@ let ready = false;
 
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-  sock = makeWASocket({ auth: state, logger: log, browser: Browsers.ubuntu('Home Dashboard') });
+  // Usa la versione del protocollo WhatsApp più recente: quella di default della libreria può essere vecchia.
+  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  sock = makeWASocket({ auth: state, version, logger: log, browser: Browsers.ubuntu('Home Dashboard') });
   sock.ev.on('creds.update', saveCreds);
 
   sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
@@ -63,7 +65,7 @@ async function start() {
         process.exit(1);
       }
       saveState('wa_status', 'disconnesso, riconnessione in corso');
-      console.log('Connessione chiusa, riconnessione tra 5s');
+      console.log(`Connessione chiusa (codice ${code ?? '?'}: ${lastDisconnect?.error?.message ?? 'nessun dettaglio'}), riconnessione tra 5s`);
       setTimeout(() => start().catch((e) => console.error(e)), 5000);
     }
   });

@@ -11,11 +11,12 @@ function h(mixed $s): string
 function bootstrap_session(): void
 {
     date_default_timezone_set('Europe/Rome');
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return; // le impostazioni della sessione si cambiano solo prima di session_start()
+    }
     ini_set('session.use_strict_mode', '1');
     session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Strict']);
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start();
-    }
+    session_start();
 }
 
 function csrf(): string
