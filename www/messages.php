@@ -47,6 +47,9 @@ function initials(string $name): string
     return $name === '' ? '?' : mb_strtoupper(mb_substr($name, 0, 1));
 }
 
+// Il nome di chi scrive si mostra solo nei gruppi (Telegram: id negativo; WhatsApp: @g.us).
+$isGroup = str_starts_with($selChat, '-') || str_ends_with($selChat, '@g.us');
+
 $thread = [];
 $pending = [];
 if ($selChat !== '') {
@@ -115,7 +118,7 @@ require __DIR__ . '/partials/page_top.php';
           <div class="day"><?= h($day === date('d/m/Y') ? 'Oggi' : $day) ?></div>
         <?php endif; ?>
         <div class="bubble <?= $m['direction'] === 'out' ? 'out' : 'in' ?>">
-          <?php if ($m['direction'] === 'in' && !empty($m['sender'])): ?>
+          <?php if ($isGroup && $m['direction'] === 'in' && !empty($m['sender'])): ?>
             <div class="bubble-sender"><?= h($m['sender']) ?></div>
           <?php endif; ?>
           <div class="bubble-text"><?= h($m['text']) ?></div>

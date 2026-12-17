@@ -2945,7 +2945,7 @@
     }
 
     function bindAiEvents() {
-      document.getElementById("openAiSettingsBtn").addEventListener("click", () => openAiSettingsModal());
+      document.getElementById("openAiSettingsBtn")?.addEventListener("click", () => openAiSettingsModal());
       document.getElementById("aiAddBtn").addEventListener("click", () => openAiAddModal(document.getElementById("newTaskText").value));
       document.getElementById("aiPlanBtn").addEventListener("click", openAiPlanModal);
       document.getElementById("aiPhotoBtn").addEventListener("click", () => document.getElementById("photoInput").click());

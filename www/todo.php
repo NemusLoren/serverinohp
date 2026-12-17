@@ -14,7 +14,7 @@ include __DIR__ . '/partials/head_top.html';
   <link rel="stylesheet" href="assets/app.css" />
   <link rel="stylesheet" href="assets/home.css" />
 </head>
-<body>
+<body class="todo-page">
 <?php require __DIR__ . '/partials/page_top.php'; ?>
 <div class="todo-embed">
 <?php include __DIR__ . '/partials/todo_body.html'; ?>

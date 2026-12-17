@@ -114,7 +114,11 @@ a.widget-sub:hover { color: var(--accent, #2563eb); }
 .flash-err { color: var(--danger, #dc2626); margin: 0; }
 .flash-ok { color: #16a34a; margin: 0; }
 
-.todo-embed .app-shell { min-height: calc(100vh - 170px); }
+/* Todo a tutto schermo: niente cornice della Home, la sidebar occupa l'altezza disponibile sotto il menu. */
+.todo-page .hs-page { max-width: none; padding: 0; }
+.todo-page .hs-main { gap: 0; }
+.todo-page .todo-embed .app-shell { min-height: calc(100vh - 58px); height: calc(100vh - 58px); }
+.todo-page .todo-embed .main-area { overflow-y: auto; }
 
 /* ---------- Pagine messaggi ---------- */
 .msg-table {
