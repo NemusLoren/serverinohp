@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Agente utente (launchd): ogni 10 minuti sincronizza la Todo con i Promemoria.
+     Installazione: vedi la guida nel messaggio. Sostituire /Users/TUO_UTENTE con il tuo percorso. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.nemus.todo-reminders</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/TUO_UTENTE/software/serverHP/scripts/mac/todo-reminders/sync.sh</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>600</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/todo-reminders.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/todo-reminders.log</string>
+</dict>
+</plist>

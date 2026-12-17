@@ -8,6 +8,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../lib/mail.php';
 require_once __DIR__ . '/../../lib/mcp.php';
 require_once __DIR__ . '/../../lib/followup.php';
+require_once __DIR__ . '/../../lib/todo_sync.php';
 
 // Una sola istanza alla volta.
 $lockDir = getenv('XDG_RUNTIME_DIR') ?: sys_get_temp_dir();
@@ -55,6 +56,7 @@ function heartbeat(bool $online): void
 
 $lastBeat = 0;
 $lastCleanup = 0;
+$lastTodoExport = 0;
 $thunderbirdOnline = false;
 
 while (true) {
@@ -67,6 +69,17 @@ while (true) {
         db()->prepare("DELETE FROM mail_jobs WHERE status IN ('done', 'error') AND finished_at < ?")
             ->execute([time() - 30 * 86400]);
         $lastCleanup = time();
+    }
+
+    // Todo: esporta la copia sul repo GitHub ogni 5 minuti (solo se è cambiata).
+    if (time() - $lastTodoExport >= 300) {
+        try {
+            $r = todo_export();
+        } catch (Throwable $e) {
+            $r = 'errore: ' . mb_substr($e->getMessage(), 0, 200);
+        }
+        state_set('todo_export_last', date('d/m H:i') . ' · ' . $r);
+        $lastTodoExport = time();
     }
 
     // Controllo mail senza risposta: ogni 48 ore, solo se attivato in Impostazioni (state followup_enabled = 1).

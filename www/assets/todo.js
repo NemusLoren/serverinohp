@@ -295,6 +295,7 @@
           if (undoStack.length > UNDO_LIMIT) undoStack.shift();
         }
         localStorage.setItem(STORAGE_KEY, json);
+        scheduleServerPush(json);
         lastSnapshot = json;
         updateSaveStatusUI(showIndicatorMsg);
         scheduleFileAutosave();
@@ -308,6 +309,7 @@
       try {
         const json = JSON.stringify(state);
         localStorage.setItem(STORAGE_KEY, json);
+        scheduleServerPush(json);
         lastSnapshot = json;
       } catch (err) {
         console.error("Errore salvataggio localStorage:", err);
@@ -352,6 +354,46 @@
         console.warn("Salvataggio automatico su file non riuscito:", err);
         if (!fileAutosaveWarned) showToast('Salvataggio automatico su file non riuscito: usa "Salva su file"', "⚠️");
         fileAutosaveWarned = true;
+      }
+    }
+
+    // Sync con il server (api/todo.php): vince la copia più recente, e le modifiche vanno al server.
+    let serverPushTimer = null;
+    let serverPending = null;
+    const csrfToken = () => document.querySelector('meta[name="csrf"]')?.content || "";
+    function scheduleServerPush(json) {
+      serverPending = json;
+      clearTimeout(serverPushTimer);
+      serverPushTimer = setTimeout(pushToServer, 1200);
+    }
+    async function pushToServer() {
+      const body = serverPending;
+      if (!body) return;
+      serverPending = null;
+      try {
+        const res = await fetch("api/todo.php", { method: "PUT", headers: { "Content-Type": "application/json", "X-CSRF": csrfToken() }, body });
+        if (!res.ok) throw new Error(String(res.status));
+      } catch (e) {
+        serverPending = body; // riprovo alla prossima modifica
+      }
+    }
+    async function syncFromServer() {
+      try {
+        const res = await fetch("api/todo.php", { headers: { "X-CSRF": csrfToken() } });
+        if (!res.ok) return;
+        const { data } = await res.json();
+        const localRaw = localStorage.getItem(STORAGE_KEY);
+        let local = null;
+        try { local = localRaw ? JSON.parse(localRaw) : null; } catch (e) { local = null; }
+        const serverTime = data?.updatedAt ? Date.parse(data.updatedAt) : 0;
+        const localTime = local?.updatedAt ? Date.parse(local.updatedAt) : 0;
+        if (data && serverTime > localTime) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } else if (local && localTime > serverTime) {
+          scheduleServerPush(localRaw);
+        }
+      } catch (e) {
+        // offline o server non raggiungibile: uso la copia del browser
       }
     }
 
@@ -5100,10 +5142,11 @@
     /* =========================================================================
        AVVIO APPLICAZIONE
        ========================================================================= */
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       initUxHelpers();
       initTheme();
       startClock();
+      await syncFromServer();
       loadInitialState();
       lastSnapshot = JSON.stringify(state);
       bindEvents();
