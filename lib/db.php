@@ -41,6 +41,13 @@ function db(): PDO
         );
         CREATE INDEX IF NOT EXISTS idx_outbox_due ON outbox(status, send_at);
         CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE IF NOT EXISTS events (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            title      TEXT NOT NULL,
+            starts_at  INTEGER NOT NULL,        -- unix time
+            created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_events_start ON events(starts_at);
         CREATE TABLE IF NOT EXISTS contacts (
             id      INTEGER PRIMARY KEY AUTOINCREMENT,
             name    TEXT NOT NULL,

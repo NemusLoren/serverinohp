@@ -1,49 +1,47 @@
 <?php
-// Shell delle pagine messaggi: stessa sidebar e stesso main-area della Todo.
-// Richiede $title, $active ('messages' | 'scheduled' | 'compose').
-$navItems = [
-    'todo' => ['index.php', 'Todo'],
-    'messages' => ['messages.php', 'Messaggi'],
-    'scheduled' => ['scheduled.php', 'Programmati'],
-    'contacts' => ['contacts.php', 'Contatti'],
-    'compose' => ['compose.php', 'Nuovo messaggio'],
-    'whatsapp' => ['whatsapp.php', 'WhatsApp'],
+// Shell comune delle pagine: menu laterale raggruppato e area contenuto.
+// Richiede $title e $active.
+$groups = [
+    'Home' => [
+        'home' => ['index.php', 'Dashboard'],
+    ],
+    'Comunicazione' => [
+        'messages' => ['messages.php', 'Messaggi'],
+        'scheduled' => ['scheduled.php', 'Programmati'],
+        'compose' => ['compose.php', 'Nuovo messaggio'],
+        'contacts' => ['contacts.php', 'Contatti'],
+        'whatsapp' => ['whatsapp.php', 'WhatsApp'],
+    ],
+    'Strumenti' => [
+        'todo' => ['todo.php', 'Todo'],
+    ],
 ];
 ?>
 <div class="app-shell">
   <aside class="sidebar" aria-label="Navigazione">
-    <div class="brand-header">
-      <div class="brand">
-        <div class="brand-logo" aria-hidden="true">✓</div>
-        <div>
-          <h1 class="brand-title">Home</h1>
-          <p class="brand-sub">Todo • Messaggi</p>
-        </div>
-      </div>
-      <button class="icon-btn" id="themeToggleBtn" title="Cambia tema Chiaro / Scuro" aria-label="Cambia tema" type="button">
-        <svg class="ic" aria-hidden="true"><use href="#i-moon"></use></svg>
-      </button>
-    </div>
+    <a class="brand" href="index.php">
+      <span class="brand-mark" aria-hidden="true">H</span>
+      <span class="brand-name">Home</span>
+    </a>
 
-    <div class="lists-stack" style="margin-bottom:14px;display:grid;gap:6px">
-      <?php foreach ($navItems as $key => [$href, $label]): ?>
-        <a class="btn btn-ghost btn-sm<?= $key === $active ? ' has-active' : '' ?>" href="<?= h($href) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>><?= h($label) ?></a>
-      <?php endforeach; ?>
-    </div>
+    <?php foreach ($groups as $label => $items): ?>
+      <p class="nav-label"><?= h($label) ?></p>
+      <nav class="nav">
+        <?php foreach ($items as $key => [$href, $text]): ?>
+          <a class="nav-link<?= $key === $active ? ' is-active' : '' ?>" href="<?= h($href) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>><?= h($text) ?></a>
+        <?php endforeach; ?>
+      </nav>
+    <?php endforeach; ?>
 
-    <div class="sidebar-footer">
-      <form method="post" action="actions.php">
-        <input type="hidden" name="action" value="logout">
-        <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-        <button class="btn btn-secondary btn-sm" type="submit">Esci</button>
-      </form>
-    </div>
+    <form class="sidebar-foot" method="post" action="actions.php">
+      <input type="hidden" name="action" value="logout">
+      <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+      <button class="nav-link nav-logout" type="submit">Esci</button>
+    </form>
   </aside>
 
   <main class="main-area">
     <header class="topbar">
-      <div class="topbar-left">
-        <h2 class="page-title"><?= h($title) ?></h2>
-      </div>
+      <h1 class="page-title"><?= h($title) ?></h1>
     </header>
     <div class="page-body">

@@ -100,4 +100,25 @@ if ($action === 'contact_delete') {
     go('contacts.php');
 }
 
+if ($action === 'event_add') {
+    $title = trim((string)($_POST['title'] ?? ''));
+    $when = trim((string)($_POST['starts_at'] ?? ''));
+    try {
+        $ts = (new DateTimeImmutable($when, new DateTimeZone('Europe/Rome')))->getTimestamp();
+    } catch (Exception) {
+        $ts = 0;
+    }
+    if ($title !== '' && mb_strlen($title) <= 120 && $ts > 0) {
+        $st = $pdo->prepare('INSERT INTO events (title, starts_at, created_at) VALUES (?, ?, ?)');
+        $st->execute([$title, $ts, time()]);
+    }
+    go('index.php');
+}
+
+if ($action === 'event_delete') {
+    $st = $pdo->prepare('DELETE FROM events WHERE id = ?');
+    $st->execute([(int)($_POST['id'] ?? 0)]);
+    go('index.php');
+}
+
 go('index.php');
