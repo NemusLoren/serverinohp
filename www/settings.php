@@ -88,6 +88,21 @@ require __DIR__ . '/partials/page_top.php';
   <p class="muted" style="margin:0">Salvato ora: <strong><?= h($region) ?></strong><?= $model ? ' · ' . h($model) : '' ?></p>
 </section>
 
+<!-- WhatsApp: stato del collegamento e QR -->
+<section class="widget" id="whatsapp">
+  <div class="widget-head">
+    <h2 class="widget-title">WhatsApp</h2>
+    <span class="msg-tag"><?= h(state_get('wa_status', 'worker non avviato')) ?></span>
+  </div>
+  <?php $waQr = state_get('wa_qr', ''); ?>
+  <?php if ($waQr !== ''): ?>
+    <div class="qr-box"><img src="<?= h($waQr) ?>" alt="QR per collegare WhatsApp"></div>
+    <p class="muted" style="margin:0">Sul telefono: WhatsApp → Impostazioni → Dispositivi collegati → Collega un dispositivo, poi inquadra il QR. Il QR cambia ogni pochi secondi.</p>
+  <?php else: ?>
+    <p class="muted" style="margin:0">Nessun QR da mostrare: il collegamento è attivo, oppure il worker è in avvio.</p>
+  <?php endif; ?>
+</section>
+
 <!-- 3. Test reale del modello scelto -->
 <section class="widget">
   <div class="widget-head">

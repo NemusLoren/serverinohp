@@ -8,7 +8,6 @@ $nav = [
     'scheduled' => ['scheduled.php', 'Programmati', 'ic-clock'],
     'contacts' => ['contacts.php', 'Contatti', 'ic-users'],
     'compose' => ['compose.php', 'Scrivi', 'ic-send'],
-    'whatsapp' => ['whatsapp.php', 'WhatsApp', 'ic-phone'],
     'settings' => ['settings.php', 'Impostazioni', 'ic-settings'],
 ];
 require __DIR__ . '/icons.php';

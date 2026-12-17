@@ -109,7 +109,7 @@ require __DIR__ . '/partials/page_top.php';
       <a href="compose.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-send"></use></svg></span>Nuovo messaggio</a>
       <a href="contacts.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-users"></use></svg></span>Rubrica</a>
       <a href="todo.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-check"></use></svg></span>Apri Todo</a>
-      <a href="whatsapp.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-phone"></use></svg></span>Collega WhatsApp</a>
+      <a href="settings.php#whatsapp"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-phone"></use></svg></span>Collega WhatsApp</a>
       <a href="messages.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-chat"></use></svg></span>Tutti i messaggi</a>
       <a href="scheduled.php">Messaggi programmati</a>
     </div>

@@ -58,6 +58,10 @@ if ($action === 'queue') {
     if ($ok) {
         $st = $pdo->prepare('INSERT INTO outbox (channel, chat_id, text, send_at, created_at) VALUES (?, ?, ?, ?, ?)');
         $st->execute([$channel, $chat, $text, $sendAt, time()]);
+        $back = (string)($_POST['back'] ?? '');
+        if (str_starts_with($back, 'messages.php?')) {
+            go($back); // risposta dalla chat: torna alla stessa conversazione
+        }
         go('scheduled.php?ok=1');
     }
     go('compose.php?err=1');
