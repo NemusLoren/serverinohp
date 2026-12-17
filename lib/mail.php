@@ -71,6 +71,8 @@ function mail_validate(string $tool, array $a): array
                 throw new InvalidArgumentException('Messaggio non valido.');
             }
             $out['ids'] = [$id];
+            // La conferma resta nella coda, così il worker la ricontrolla; non va passata a Thunderbird.
+            $out['confirmed'] = true;
             break;
         case 'mail_read':
             $id = (string)($a['id'] ?? '');

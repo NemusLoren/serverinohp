@@ -103,6 +103,7 @@ while (true) {
             $result = thunderbird_open();
             $thunderbirdOnline = (bool)$result['online'];
         } else {
+            unset($args['confirmed']); // campo interno: Thunderbird non lo conosce
             $result = mcp_call((string)$job['tool'], $args);
             $thunderbirdOnline = true;
         }
