@@ -43,7 +43,7 @@ def main():
             "h": hashlib.sha1(payload.encode("utf-8")).hexdigest(),
             "taskId": tid,
             "name": t.get("title", "(senza titolo)"),
-            "body": ("Lista: " + lists.get(t.get("listId"), "") + "\n" + notes).strip() + "\n\ntodo:" + tid,
+            "body": notes,
             "due": due if due[:4].isdigit() else "",
             "priority": PRIORITY.get(t.get("priority"), 5),
             "completed": bool(t.get("completed")),
@@ -55,7 +55,7 @@ def main():
 
     plan = {"listName": "Todo Hub", "items": items, "removals": removals, "map": mapping}
     with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(plan, f, ensure_ascii=False, indent=1)
+        json.dump(plan, f, ensure_ascii=True, indent=1)  # ASCII: AppleScript legge correttamente gli accenti
     print(f"attività: {len(items)} · da rimuovere: {len(removals)}")
     return 0
 

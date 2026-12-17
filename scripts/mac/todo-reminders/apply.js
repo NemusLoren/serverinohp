@@ -13,11 +13,8 @@ function run(argv) {
   const mapping = plan.map || {};
   const rem = Application("Reminders");
 
-  let list = null;
-  try { list = rem.lists.byName(plan.listName); list.name(); } catch (e) { list = null; }
-  if (!list && !dry) {
-    list = rem.make({ new: "list", withProperties: { name: plan.listName } });
-  }
+  // Nessuna lista dedicata: i promemoria vanno nella lista predefinita di Promemoria.
+  const list = rem.defaultList();
 
   // Lettura per posizione dentro la lista: più rapida della ricerca per ID.
   const items = list ? list.reminders() : [];
