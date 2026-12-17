@@ -8,32 +8,37 @@ require_login();
 $title = 'Nuovo messaggio';
 $active = 'compose';
 $contacts = db()->query('SELECT id, name, channel FROM contacts ORDER BY name COLLATE NOCASE')->fetchAll();
+
+// Se arrivo dalla rubrica ("Scrivi"), il destinatario è già precompilato con il nome.
+$preName = '';
 $preselect = (int)($_GET['contact'] ?? 0);
+if ($preselect > 0) {
+    $st = db()->prepare('SELECT name FROM contacts WHERE id = ?');
+    $st->execute([$preselect]);
+    $preName = (string)($st->fetchColumn() ?: '');
+}
 
 require __DIR__ . '/partials/head.php';
 require __DIR__ . '/partials/page_top.php';
 ?>
-<?php if (isset($_GET['err'])): ?><p class="flash-err">Dati non validi: scegli un contatto o inserisci il destinatario, poi testo (max 4000 caratteri) e data.</p><?php endif; ?>
+<?php if (isset($_GET['err'])): ?><p class="flash-err">Dati non validi: controlla il destinatario, il testo (max 4000 caratteri) e la data.</p><?php endif; ?>
 <form class="form-stack" method="post" action="actions.php">
   <input type="hidden" name="action" value="queue">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-  <label>Contatto dalla rubrica
-    <select class="select" name="contact_id">
-      <option value="0">— nessuno, scrivo il destinatario sotto —</option>
+  <label>Destinatario: cerca per nome nella rubrica, oppure scrivi l'ID o il numero
+    <input class="input" name="recipient" list="contact-options" autocomplete="off" required value="<?= h($preName) ?>" placeholder="Es. Nemusloren, 35462451, 39333…">
+    <datalist id="contact-options">
       <?php foreach ($contacts as $c): ?>
-        <option value="<?= (int)$c['id'] ?>"<?= (int)$c['id'] === $preselect ? ' selected' : '' ?>><?= h($c['name']) ?> (<?= h($c['channel']) ?>)</option>
+        <option value="<?= h($c['name']) ?>" label="<?= h($c['channel']) ?>"></option>
       <?php endforeach; ?>
-    </select>
+    </datalist>
   </label>
-  <?php if (!$contacts): ?><p class="muted">La rubrica è vuota: aggiungi contatti dalla pagina <a href="contacts.php">Contatti</a>.</p><?php endif; ?>
-  <label>Canale (solo se non scegli un contatto)
+  <?php if (!$contacts): ?><p class="muted">La rubrica è vuota: i contatti compaiono qui appena ti scrivono, oppure puoi aggiungerli dalla pagina <a href="contacts.php">Contatti</a>.</p><?php endif; ?>
+  <label>Canale (usato solo se scrivi un ID o un numero, non un nome della rubrica)
     <select class="select" name="channel">
       <option value="telegram">Telegram</option>
       <option value="whatsapp">WhatsApp</option>
     </select>
-  </label>
-  <label>Destinatario manuale (Telegram: chat_id numerico; WhatsApp: numero con prefisso, es. 39333…)
-    <input class="input" name="chat_id">
   </label>
   <label>Testo
     <textarea class="textarea" name="text" required maxlength="4000"></textarea>

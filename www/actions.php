@@ -31,19 +31,16 @@ function normalize_address(string $channel, string $address): string
 
 if ($action === 'queue') {
     $channel = ($_POST['channel'] ?? '') === 'whatsapp' ? 'whatsapp' : 'telegram';
-    $chat = trim((string)($_POST['chat_id'] ?? ''));
+    $chat = trim((string)($_POST['recipient'] ?? ''));
     $text = trim((string)($_POST['text'] ?? ''));
     $when = trim((string)($_POST['send_at'] ?? ''));
 
-    // Se è scelto un contatto dalla rubrica, canale e indirizzo vengono da lì.
-    $contactId = (int)($_POST['contact_id'] ?? 0);
-    if ($contactId > 0) {
-        $st = $pdo->prepare('SELECT channel, address FROM contacts WHERE id = ?');
-        $st->execute([$contactId]);
-        if ($c = $st->fetch()) {
-            $channel = $c['channel'];
-            $chat = $c['address'];
-        }
+    // Se il destinatario è il nome di un contatto, canale e indirizzo vengono dalla rubrica.
+    $st = $pdo->prepare('SELECT channel, address FROM contacts WHERE LOWER(name) = LOWER(?) ORDER BY id LIMIT 1');
+    $st->execute([$chat]);
+    if ($c = $st->fetch()) {
+        $channel = $c['channel'];
+        $chat = $c['address'];
     }
     $chat = normalize_address($channel, $chat);
 

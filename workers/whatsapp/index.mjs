@@ -24,10 +24,15 @@ db.exec(`
     text TEXT NOT NULL, send_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
     error TEXT, created_at INTEGER NOT NULL);
   CREATE INDEX IF NOT EXISTS idx_outbox_due ON outbox(status, send_at);
+  CREATE TABLE IF NOT EXISTS contacts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, channel TEXT NOT NULL,
+    address TEXT NOT NULL, UNIQUE (channel, address));
   CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT);
 `);
 
 const insMsg = db.prepare('INSERT INTO messages (channel, direction, chat_id, sender, text, ts) VALUES (?, ?, ?, ?, ?, ?)');
+// Rubrica automatica: ogni contatto che scrive viene salvato (se non c'è già).
+const insContact = db.prepare('INSERT OR IGNORE INTO contacts (name, channel, address) VALUES (?, ?, ?)');
 const dueOut = db.prepare("SELECT id, chat_id, text FROM outbox WHERE channel = 'whatsapp' AND status = 'pending' AND send_at <= ? ORDER BY send_at LIMIT 20");
 const markOut = db.prepare('UPDATE outbox SET status = ?, error = ? WHERE id = ?');
 const setState = db.prepare('INSERT INTO state (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v');
@@ -75,7 +80,11 @@ async function start() {
     for (const m of messages) {
       const text = m.message?.conversation ?? m.message?.extendedTextMessage?.text;
       if (!text) continue;
-      insMsg.run('whatsapp', m.key.fromMe ? 'out' : 'in', m.key.remoteJid, m.pushName ?? null, text, now());
+      const jid = m.key.remoteJid;
+      if (!m.key.fromMe && jid && !jid.endsWith('@g.us') && jid !== 'status@broadcast') {
+        insContact.run(m.pushName || jid, 'whatsapp', jid);
+      }
+      insMsg.run('whatsapp', m.key.fromMe ? 'out' : 'in', jid, m.pushName ?? null, text, now());
     }
   });
 }

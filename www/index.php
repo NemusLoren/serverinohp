@@ -106,11 +106,11 @@ require __DIR__ . '/partials/page_top.php';
       <h2 class="widget-title">Azioni rapide</h2>
     </div>
     <div class="quick">
-      <a href="compose.php">Nuovo messaggio</a>
-      <a href="contacts.php">Rubrica</a>
-      <a href="todo.php">Apri Todo</a>
-      <a href="whatsapp.php">Collega WhatsApp</a>
-      <a href="messages.php">Tutti i messaggi</a>
+      <a href="compose.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-send"></use></svg></span>Nuovo messaggio</a>
+      <a href="contacts.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-users"></use></svg></span>Rubrica</a>
+      <a href="todo.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-check"></use></svg></span>Apri Todo</a>
+      <a href="whatsapp.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-phone"></use></svg></span>Collega WhatsApp</a>
+      <a href="messages.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-chat"></use></svg></span>Tutti i messaggi</a>
       <a href="scheduled.php">Messaggi programmati</a>
     </div>
   </article>

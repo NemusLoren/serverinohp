@@ -1,47 +1,39 @@
 <?php
-// Shell comune delle pagine: menu laterale raggruppato e area contenuto.
+// Menu superiore unico: su desktop è una barra in alto, su mobile diventa una barra in basso con icone.
 // Richiede $title e $active.
-$groups = [
-    'Home' => [
-        'home' => ['index.php', 'Dashboard'],
-    ],
-    'Comunicazione' => [
-        'messages' => ['messages.php', 'Messaggi'],
-        'scheduled' => ['scheduled.php', 'Programmati'],
-        'compose' => ['compose.php', 'Nuovo messaggio'],
-        'contacts' => ['contacts.php', 'Contatti'],
-        'whatsapp' => ['whatsapp.php', 'WhatsApp'],
-    ],
-    'Strumenti' => [
-        'todo' => ['todo.php', 'Todo'],
-    ],
+$nav = [
+    'home' => ['index.php', 'Home', 'ic-home'],
+    'todo' => ['todo.php', 'Todo', 'ic-check'],
+    'messages' => ['messages.php', 'Messaggi', 'ic-chat'],
+    'scheduled' => ['scheduled.php', 'Programmati', 'ic-clock'],
+    'contacts' => ['contacts.php', 'Contatti', 'ic-users'],
+    'compose' => ['compose.php', 'Scrivi', 'ic-send'],
+    'whatsapp' => ['whatsapp.php', 'WhatsApp', 'ic-phone'],
 ];
+require __DIR__ . '/icons.php';
 ?>
-<div class="app-shell">
-  <aside class="sidebar" aria-label="Navigazione">
-    <a class="brand" href="index.php">
-      <span class="brand-mark" aria-hidden="true">H</span>
-      <span class="brand-name">Home</span>
-    </a>
-
-    <?php foreach ($groups as $label => $items): ?>
-      <p class="nav-label"><?= h($label) ?></p>
-      <nav class="nav">
-        <?php foreach ($items as $key => [$href, $text]): ?>
-          <a class="nav-link<?= $key === $active ? ' is-active' : '' ?>" href="<?= h($href) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>><?= h($text) ?></a>
-        <?php endforeach; ?>
-      </nav>
+<header class="hs-top">
+  <a class="hs-brand" href="index.php">
+    <span class="hs-logo" aria-hidden="true">H</span>
+    <span>Home</span>
+  </a>
+  <nav class="hs-nav" aria-label="Menu principale">
+    <?php foreach ($nav as $key => [$href, $label, $icon]): ?>
+      <a class="hs-link<?= $key === $active ? ' is-active' : '' ?>" href="<?= h($href) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>>
+        <svg class="hs-ic" aria-hidden="true"><use href="#<?= h($icon) ?>"></use></svg>
+        <span><?= h($label) ?></span>
+      </a>
     <?php endforeach; ?>
+  </nav>
+  <form class="hs-logout" method="post" action="actions.php">
+    <input type="hidden" name="action" value="logout">
+    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+    <button class="hs-iconbtn" type="submit" title="Esci" aria-label="Esci">
+      <svg class="hs-ic" aria-hidden="true"><use href="#ic-logout"></use></svg>
+    </button>
+  </form>
+</header>
 
-    <form class="sidebar-foot" method="post" action="actions.php">
-      <input type="hidden" name="action" value="logout">
-      <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-      <button class="nav-link nav-logout" type="submit">Esci</button>
-    </form>
-  </aside>
-
-  <main class="main-area">
-    <header class="topbar">
-      <h1 class="page-title"><?= h($title) ?></h1>
-    </header>
-    <div class="page-body">
+<div class="hs-page">
+  <h1 class="hs-title"><?= h($title) ?></h1>
+  <main class="hs-main">

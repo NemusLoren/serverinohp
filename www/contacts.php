@@ -9,7 +9,12 @@ $title = 'Contatti';
 $active = 'contacts';
 $pdo = db();
 
-$contacts = $pdo->query('SELECT id, name, channel, address FROM contacts ORDER BY name COLLATE NOCASE')->fetchAll();
+// Recupero dei contatti già presenti nei messaggi ricevuti prima della rubrica automatica.
+$pdo->exec("INSERT OR IGNORE INTO contacts (name, channel, address)
+            SELECT COALESCE(MAX(sender), chat_id), channel, chat_id FROM messages
+            WHERE direction = 'in' GROUP BY channel, chat_id");
+
+$contacts =$pdo->query('SELECT id, name, channel, address FROM contacts ORDER BY name COLLATE NOCASE')->fetchAll();
 
 // Chat che hanno già scritto e non sono ancora in rubrica.
 $recent = $pdo->query(

@@ -1,15 +1,24 @@
 <?php
 declare(strict_types=1);
 
-// Todo Hub: la lista dei task (app.css e todo.js originali, invariati).
+// Todo Hub: stesso aspetto di prima, dentro il menu comune della Home.
 require __DIR__ . '/../lib/web.php';
 require_login();
+
+$title = 'Todo';
+$active = 'todo';
 
 include __DIR__ . '/partials/head_top.html';
 ?>
   <link rel="stylesheet" href="assets/app.css" />
+  <link rel="stylesheet" href="assets/home.css" />
 </head>
+<body>
+<?php require __DIR__ . '/partials/page_top.php'; ?>
+<div class="todo-embed">
 <?php include __DIR__ . '/partials/todo_body.html'; ?>
+</div>
+<?php require __DIR__ . '/partials/page_bottom.php'; ?>
 <script src="assets/todo.js"></script>
 </body>
 </html>

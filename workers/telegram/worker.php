@@ -43,6 +43,8 @@ function log_line(string $msg): void
 
 $pdo = db();
 $insMsg = $pdo->prepare('INSERT INTO messages (channel, direction, chat_id, sender, text, ts) VALUES (?, ?, ?, ?, ?, ?)');
+// Rubrica automatica: ogni chat che scrive viene salvata come contatto (se non c'è già).
+$insContact = $pdo->prepare('INSERT OR IGNORE INTO contacts (name, channel, address) VALUES (?, ?, ?)');
 
 // Se era attivo un webhook, getUpdates non funziona: lo rimuovo.
 try {
@@ -66,7 +68,9 @@ while (true) {
             $m = $u['message'] ?? null;
             if ($m !== null && isset($m['text'])) {
                 $sender = $m['from']['username'] ?? ($m['from']['first_name'] ?? null);
-                $insMsg->execute(['telegram', 'in', (string)$m['chat']['id'], $sender, $m['text'], (int)$m['date']]);
+                $chatId = (string)$m['chat']['id'];
+                $insMsg->execute(['telegram', 'in', $chatId, $sender, $m['text'], (int)$m['date']]);
+                $insContact->execute([$sender ?? $chatId, 'telegram', $chatId]);
             }
             state_set('tg_offset', (string)($u['update_id'] + 1));
         }
