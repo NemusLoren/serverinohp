@@ -6,6 +6,7 @@ $navItems = [
     'messages' => ['messages.php', 'Messaggi'],
     'scheduled' => ['scheduled.php', 'Programmati'],
     'compose' => ['compose.php', 'Nuovo messaggio'],
+    'whatsapp' => ['whatsapp.php', 'WhatsApp'],
 ];
 ?>
 <div class="app-shell">

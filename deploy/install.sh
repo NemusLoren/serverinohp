@@ -48,7 +48,7 @@ cat <<'EOF'
     Snippet da inserire in /etc/nginx/sites-enabled/home:
 
       root /var/www/home/www;
-      index index.php todo.html;
+      index index.php;
       location / { try_files $uri $uri/ =404; }
       location ~ \.php$ { include snippets/fastcgi-php.conf; fastcgi_pass unix:/run/php/php8.3-fpm.sock; }
       location ~ /\. { deny all; }

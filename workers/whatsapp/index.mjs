@@ -1,9 +1,10 @@
 // Worker WhatsApp (libreria non ufficiale Baileys). Collegamento via QR come "dispositivo collegato".
 // ATTENZIONE: viola i termini di WhatsApp; il numero può essere bloccato. Vedi CLAUDE.md.
+// Stato e QR vengono salvati nella tabella state, così la dashboard (whatsapp.php) li mostra.
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers } from '@whiskeysockets/baileys';
 import { DatabaseSync } from 'node:sqlite';
 import pino from 'pino';
-import qrcode from 'qrcode-terminal';
+import QRCode from 'qrcode';
 
 const AUTH_DIR = process.env.WA_AUTH_DIR ?? '/var/lib/home/wa-auth';
 const DB_PATH = process.env.DB_PATH ?? '/var/lib/home/home.sqlite';
@@ -29,8 +30,10 @@ db.exec(`
 const insMsg = db.prepare('INSERT INTO messages (channel, direction, chat_id, sender, text, ts) VALUES (?, ?, ?, ?, ?, ?)');
 const dueOut = db.prepare("SELECT id, chat_id, text FROM outbox WHERE channel = 'whatsapp' AND status = 'pending' AND send_at <= ? ORDER BY send_at LIMIT 20");
 const markOut = db.prepare('UPDATE outbox SET status = ?, error = ? WHERE id = ?');
+const setState = db.prepare('INSERT INTO state (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v');
 
 const now = () => Math.floor(Date.now() / 1000);
+const saveState = (k, v) => setState.run(k, String(v));
 let sock = null;
 let ready = false;
 
@@ -39,22 +42,27 @@ async function start() {
   sock = makeWASocket({ auth: state, logger: log, browser: Browsers.ubuntu('Home Dashboard') });
   sock.ev.on('creds.update', saveCreds);
 
-  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+  sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
     if (qr) {
-      console.log('Scansiona il QR da WhatsApp > Dispositivi collegati:');
-      qrcode.generate(qr, { small: true });
+      saveState('wa_status', 'in attesa di scansione del QR');
+      saveState('wa_qr', await QRCode.toDataURL(qr));
+      console.log('QR pronto: aprilo dalla dashboard, pagina WhatsApp');
     }
     if (connection === 'open') {
       ready = true;
+      saveState('wa_status', 'connesso');
+      saveState('wa_qr', '');
       console.log('WhatsApp connesso');
     }
     if (connection === 'close') {
       ready = false;
       const code = lastDisconnect?.error?.output?.statusCode;
       if (code === DisconnectReason.loggedOut) {
+        saveState('wa_status', 'sessione scollegata: elimina la cartella di autenticazione e riavvia');
         console.error(`Sessione scollegata. Elimina ${AUTH_DIR} e riavvia per ricollegare.`);
         process.exit(1);
       }
+      saveState('wa_status', 'disconnesso, riconnessione in corso');
       console.log('Connessione chiusa, riconnessione tra 5s');
       setTimeout(() => start().catch((e) => console.error(e)), 5000);
     }
@@ -85,6 +93,7 @@ setInterval(async () => {
   }
 }, 5000);
 
+saveState('wa_status', 'avvio');
 start().catch((e) => {
   console.error(e);
   process.exit(1);

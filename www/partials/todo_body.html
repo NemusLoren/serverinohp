@@ -46,6 +46,14 @@
         </button>
       </div>
 
+      <div class="lists-stack" style="margin-bottom:14px;display:grid;gap:6px">
+        <a class="btn btn-secondary btn-sm has-active" href="index.php" aria-current="page">Todo</a>
+        <a class="btn btn-ghost btn-sm" href="messages.php">Messaggi</a>
+        <a class="btn btn-ghost btn-sm" href="scheduled.php">Programmati</a>
+        <a class="btn btn-ghost btn-sm" href="compose.php">Nuovo messaggio</a>
+        <a class="btn btn-ghost btn-sm" href="whatsapp.php">WhatsApp</a>
+      </div>
+
       <div class="clock-widget" aria-live="off">
         <div class="clock-time" id="clockTime">--:--</div>
         <div class="clock-date" id="clockDate">Caricamento data...</div>
@@ -67,6 +75,11 @@
           <svg class="ic" aria-hidden="true"><use href="#i-archive"></use></svg> Archivio <span class="list-count" style="margin-left:auto">(<span id="archiveCountBadge">0</span>)</span>
         </button>
       </div>
+      <form method="post" action="actions.php" style="margin-top:10px">
+        <input type="hidden" name="action" value="logout">
+        <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+        <button class="btn btn-ghost btn-sm" type="submit">Esci</button>
+      </form>
     </aside>
 
     <!-- AREA PRINCIPALE DESTRA -->

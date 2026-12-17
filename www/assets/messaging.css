@@ -1,0 +1,31 @@
+/* Stile delle pagine messaggi: usa i token e le classi di app.css (stessa Todo). */
+.page-body { padding: 20px; max-width: 1100px; }
+.page-title { margin: 0; font-size: 1.25rem; }
+
+.msg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.msg-table th, .msg-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+.msg-table th { color: var(--text-muted); font-weight: 500; background: var(--bg-surface-2); }
+.msg-tag { font-size: 12px; padding: 2px 8px; border-radius: var(--radius-full); background: var(--bg-surface-3); color: var(--text-secondary); }
+.dir-in { color: var(--success); }
+.dir-out { color: var(--accent); }
+.muted { color: var(--text-muted); }
+.flash-err { color: var(--danger); margin: 0; }
+.flash-ok { color: var(--success); margin: 0; }
+
+.form-stack { display: grid; gap: 14px; max-width: 560px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px; }
+.form-stack label { display: grid; gap: 6px; color: var(--text-secondary); font-size: 14px; }
+
+.status-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px; display: grid; gap: 12px; max-width: 560px; }
+.qr-box { background: #fff; padding: 16px; border-radius: var(--radius-md); width: fit-content; }
+.qr-box img { display: block; width: 260px; height: 260px; }
+
+.login-wrap { min-height: 100vh; display: grid; place-items: center; background: var(--bg-canvas); }
+.login-card { width: 320px; display: grid; gap: 14px; }
