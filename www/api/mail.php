@@ -25,6 +25,18 @@ if ($action === 'health') {
     mail_reply(200, mail_health());
 }
 
+if ($action === 'prio' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    mail_reply(200, ['prio' => mail_prio_list()]);
+}
+
+if ($action === 'prio_save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_SERVER['HTTP_X_CSRF'] ?? ''))) {
+        mail_reply(400, ['error' => 'Token di sicurezza non valido: ricarica la pagina.']);
+    }
+    $in = json_decode((string)file_get_contents('php://input'), true);
+    mail_reply(200, ['saved' => mail_prio_save(is_array($in['items'] ?? null) ? $in['items'] : [])]);
+}
+
 if ($action === 'job') {
     $job = mail_job((int)($_GET['id'] ?? 0));
     if (!$job) {

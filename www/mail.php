@@ -33,6 +33,7 @@ require __DIR__ . '/partials/head.php';
       <span id="mailCount">Caricamento…</span>
       <span class="mail-head-actions">
         <button class="btn btn-secondary btn-sm" id="mailAi" type="button">Priorità AI</button>
+        <button class="btn btn-ghost btn-sm" id="mailPlan" type="button">Piano del giorno</button>
         <button class="btn btn-ghost btn-sm" id="mailRefresh" type="button">Aggiorna</button>
       </span>
     </div>

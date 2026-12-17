@@ -81,7 +81,6 @@
         </button>`).join('');
       $('mailFolders').querySelectorAll('.mail-folder').forEach((b) => b.addEventListener('click', () => {
         state.folder = b.dataset.path; state.query = ''; $('mailQuery').value = '';
-        state.prio = {};
         loadList();
         loadFolders();
       }));
@@ -157,6 +156,27 @@
     }
   }
 
+  // Priorità salvate sul server: si caricano all'apertura e si riusano senza ricalcolare.
+  async function loadSavedPrio() {
+    try {
+      const res = await fetch('api/mail.php?action=prio', { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const data = await res.json();
+      state.prio = { ...(data.prio || {}), ...state.prio };
+      if (state.list.length) renderList();
+    } catch (e) { /* senza rete resta il calcolo manuale */ }
+  }
+  async function savePrio(items) {
+    if (!items.length) return;
+    try {
+      await fetch('api/mail.php?action=prio_save', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf },
+        body: JSON.stringify({ items })
+      });
+    } catch (e) { /* la priorità resta visibile in questa sessione */ }
+  }
+
   // Priorità e scadenze proposte dall'AI in base a mittente, oggetto e data: nessun corpo della mail.
   async function rankWithAi() {
     const btn = $('mailAi');
@@ -176,11 +196,15 @@
         + 'Usa solo i dati forniti. Scadenza solo se l\'oggetto indica una data o una richiesta con termine.';
       const text = await askAi(system, 'Email:\n' + JSON.stringify(input));
       const arr = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));
-      state.prio = {};
+      const toSave = [];
       arr.forEach((x) => {
-        if (x && x.id) state.prio[String(x.id)] = { priority: ['high', 'medium', 'low'].includes(x.priorita) ? x.priorita : 'medium', reason: String(x.motivo || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(x.scadenza || '') ? x.scadenza : '' };
+        if (!x || !x.id) return;
+        const item = { id: String(x.id), priority: ['high', 'medium', 'low'].includes(x.priorita) ? x.priorita : 'medium', reason: String(x.motivo || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(x.scadenza || '') ? x.scadenza : '' };
+        state.prio[item.id] = { priority: item.priority, reason: item.reason, due: item.due };
+        toSave.push(item);
       });
       renderList();
+      savePrio(toSave);
       $('mailCount').textContent = `Priorità AI su ${arr.length} messaggi`;
     } catch (e) {
       $('mailCount').textContent = 'Priorità AI non disponibile: ' + e.message;
@@ -188,6 +212,55 @@
       btn.disabled = false;
       btn.textContent = 'Priorità AI';
     }
+  }
+
+  // Piano giornaliero: un task in Todo (lista "Posta") con una checklist delle email da gestire oggi, per priorità.
+  function makeDailyPlan() {
+    const ranked = state.list
+      .map((m) => ({ m, p: state.prio[m.id] }))
+      .filter((x) => x.p && (x.p.priority === 'high' || x.p.priority === 'medium'))
+      .sort((a, b) => (RANK[a.p.priority] ?? 3) - (RANK[b.p.priority] ?? 3))
+      .slice(0, 20);
+    if (!ranked.length) throw new Error('Calcola prima le priorità AI, poi crea il piano.');
+    let data = null;
+    try { data = JSON.parse(localStorage.getItem(TODO_KEY) || 'null'); } catch (e) { data = null; }
+    if (!data || !Array.isArray(data.tasks) || !Array.isArray(data.lists)) {
+      throw new Error('Todo non è ancora inizializzato in questo browser: apri prima la pagina Todo.');
+    }
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const title = `Piano email · ${today.slice(8)}/${today.slice(5, 7)}`;
+    if (data.tasks.some((t) => t.title === title && !t.archived)) return 'exists';
+    let list = data.lists.find((l) => l.name === 'Posta' && !l.archived);
+    if (!list) {
+      list = { id: 'list-posta-' + Date.now().toString(36), name: 'Posta', description: 'Task creati dalle email', emoji: '✉️', color: '#0ea5e9', archived: false, createdAt: new Date().toISOString() };
+      data.lists.push(list);
+    }
+    const high = ranked.filter((x) => x.p.priority === 'high').length;
+    const checklist = ranked.map((x) => {
+      const from = x.m.from?.name || x.m.from?.address || '';
+      const why = x.p.reason ? ` — ${x.p.reason}` : '';
+      return { id: 'chk-' + Math.random().toString(36).slice(2, 10), text: `${x.m.subject || '(senza oggetto)'} · ${from}${why}`, done: false };
+    });
+    data.tasks.unshift({
+      id: 'task-plan-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      listId: list.id,
+      title,
+      notes: `${ranked.length} email da gestire oggi (${high} alta priorità). Priorità calcolate dall'AI.`,
+      priority: high ? 'high' : 'medium',
+      dueDate: today,
+      remindAt: '',
+      notifiedFor: '',
+      recurrence: 'none',
+      checklist,
+      tagIds: [],
+      completed: false,
+      archived: false,
+      createdAt: new Date().toISOString()
+    });
+    data.updatedAt = new Date().toISOString();
+    localStorage.setItem(TODO_KEY, JSON.stringify(data));
+    return ranked.length;
   }
 
   // Crea il task in Todo nella lista "Posta". Scrive nello stesso archivio del browser usato da Todo.
@@ -294,6 +367,12 @@
   });
   $('mailRefresh').addEventListener('click', () => { loadList(); loadHealth(); });
   $('mailAi').addEventListener('click', rankWithAi);
+  $('mailPlan').addEventListener('click', () => {
+    try {
+      const r = makeDailyPlan();
+      $('mailCount').textContent = r === 'exists' ? 'Piano di oggi già presente in Todo' : `Piano di oggi in Todo: ${r} email`;
+    } catch (e) { $('mailCount').textContent = e.message; }
+  });
 
   // Riapre Thunderbird sul server quando è chiuso, poi ricarica la posta.
   $('mailOpenTb').addEventListener('click', async () => {
@@ -317,5 +396,6 @@
   loadHealth();
   setInterval(loadHealth, 15000);
   loadFolders();
+  loadSavedPrio();
   loadList();
 })();

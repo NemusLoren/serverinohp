@@ -121,3 +121,51 @@ function mail_health(): array
         'at' => (int)$row['at'],
     ];
 }
+
+// Priorità AI salvate per messaggio: calcolate una volta, riusate ad ogni apertura.
+// Contiene solo id, priorità, motivo breve e scadenza: nessun corpo della mail.
+function mail_prio_schema(): void
+{
+    db()->exec('CREATE TABLE IF NOT EXISTS mail_prio (
+        mail_id TEXT PRIMARY KEY,
+        priority TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT \'\',
+        due TEXT NOT NULL DEFAULT \'\',
+        updated_at INTEGER NOT NULL
+    )');
+}
+
+function mail_prio_list(): array
+{
+    mail_prio_schema();
+    $rows = db()->query('SELECT mail_id, priority, reason, due FROM mail_prio')->fetchAll(PDO::FETCH_ASSOC);
+    $out = [];
+    foreach ($rows as $r) {
+        $out[$r['mail_id']] = ['priority' => $r['priority'], 'reason' => $r['reason'], 'due' => $r['due']];
+    }
+    return $out;
+}
+
+// Salva un lotto di priorità (max 100). Ritorna quante righe sono state scritte.
+function mail_prio_save(array $items): int
+{
+    mail_prio_schema();
+    $pdo = db();
+    $st = $pdo->prepare('INSERT INTO mail_prio (mail_id, priority, reason, due, updated_at) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(mail_id) DO UPDATE SET priority = excluded.priority, reason = excluded.reason, due = excluded.due, updated_at = excluded.updated_at');
+    $n = 0;
+    $pdo->beginTransaction();
+    foreach (array_slice($items, 0, 100) as $it) {
+        if (!is_array($it)) continue;
+        $id = mb_substr(trim((string)($it['id'] ?? '')), 0, 200);
+        $prio = (string)($it['priority'] ?? '');
+        if ($id === '' || !in_array($prio, ['high', 'medium', 'low'], true)) continue;
+        $reason = mb_substr(trim((string)($it['reason'] ?? '')), 0, 200);
+        $due = (string)($it['due'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $due)) $due = '';
+        $st->execute([$id, $prio, $reason, $due, time()]);
+        $n++;
+    }
+    $pdo->commit();
+    return $n;
+}
