@@ -102,7 +102,9 @@ function bedrock_converse(string $region, string $modelId, string $prompt): arra
         "https://bedrock-runtime.$region.amazonaws.com/model/" . rawurlencode($modelId) . '/converse',
         [
             'messages' => [['role' => 'user', 'content' => [['text' => $prompt]]]],
-            'inferenceConfig' => ['maxTokens' => 120],
+            // Alcuni modelli usano parte dei token per ragionare prima di rispondere:
+            // con 120 la risposta può restare vuota (stopReason = max_tokens).
+            'inferenceConfig' => ['maxTokens' => 1024],
         ]
     );
     $text = '';
