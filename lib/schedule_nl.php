@@ -129,11 +129,19 @@ function nl_handle(string $userText): string
     ];
 
     if ($azione === 'programma') {
-        $when = trim((string)($p['quando'] ?? ''));
-        try {
-            $ts = (new DateTimeImmutable($when, new DateTimeZone(RECURRING_TZ)))->getTimestamp();
-        } catch (Throwable) {
-            return 'Quando lo mando? Scrivi data e ora, es. «domani alle 9».';
+        // L'orario lo calcola il codice, non il modello: «tra 10 minuti», «domani alle 9», «alle 18».
+        $fromText = nl_time_from_text($userText);
+        if ($fromText !== null) {
+            $ts = $fromText['ts'];
+            $text = nl_strip_time($text);
+        } else {
+            $when = trim((string)($p['quando'] ?? ''));
+            try {
+                $ts = (new DateTimeImmutable($when, new DateTimeZone(RECURRING_TZ)))->getTimestamp();
+            } catch (Throwable) {
+                // Nessun orario riconoscibile: era una domanda, non un invio.
+                return llm_local_answer($userText) ?? 'Quando lo mando? Scrivi data e ora, es. «domani alle 9».';
+            }
         }
         if ($ts <= time()) {
             return "L'orario è già passato. Quando lo mando?";
@@ -203,6 +211,46 @@ function nl_confirm(string $answer): ?string
         'time_of_day' => $rec['time_of_day'],
     ]);
     return "Fatto: ricorrenza #$id attiva.";
+}
+
+
+// Orario da frasi semplici, calcolato in PHP (fuso Europe/Roma). Null se non c'è un orario riconoscibile.
+function nl_time_from_text(string $s): ?array
+{
+    $tz = new DateTimeZone(RECURRING_TZ);
+    $now = new DateTimeImmutable('now', $tz);
+    $t = mb_strtolower($s);
+    if (preg_match('/\btra\s+(\d{1,3})\s+minut[oi]\b/u', $t, $m)) {
+        return ['ts' => time() + (int)$m[1] * 60, 'match' => $m[0]];
+    }
+    if (preg_match('/\btra\s+(\d{1,2})\s+or[ae]\b/u', $t, $m)) {
+        return ['ts' => time() + (int)$m[1] * 3600, 'match' => $m[0]];
+    }
+    if (preg_match('/\b(domani|oggi)?\s*alle\s+(\d{1,2})(?::(\d{2}))?\b/u', $t, $m)) {
+        $day = $m[1] ?? '';
+        $hh = (int)$m[2];
+        $mm = (int)($m[3] ?? 0);
+        if ($hh > 23 || $mm > 59) {
+            return null;
+        }
+        $date = $day === 'domani' ? $now->modify('+1 day') : $now;
+        $at = new DateTimeImmutable($date->format('Y-m-d') . sprintf(' %02d:%02d', $hh, $mm), $tz);
+        // Senza «domani» e con l'ora già passata, vale il giorno dopo.
+        if ($day === '' && $at->getTimestamp() <= time()) {
+            $at = $at->modify('+1 day');
+        }
+        return ['ts' => $at->getTimestamp(), 'match' => $m[0]];
+    }
+    return null;
+}
+
+// Toglie dal testo da inviare la frase dell'orario.
+function nl_strip_time(string $text): string
+{
+    $clean = preg_replace('/\btra\s+\d{1,3}\s+(minut[oi]|or[ae])\b[,:]?\s*/iu', '', $text);
+    $clean = preg_replace('/\b(domani|oggi)?\s*alle\s+\d{1,2}(:\d{2})?\b[,:]?\s*/iu', '', (string)$clean);
+    $clean = trim((string)$clean);
+    return $clean !== '' ? $clean : $text;
 }
 
 // Stesse regole di recurring_add, senza salvare (per controllare prima di chiedere conferma).
