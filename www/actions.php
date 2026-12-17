@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Azioni POST della dashboard: coda messaggi, annullamento, logout.
+// Azioni POST della dashboard: coda messaggi, annullamento, contatti, logout.
 require __DIR__ . '/../lib/db.php';
 require __DIR__ . '/../lib/web.php';
 
@@ -20,16 +20,32 @@ if ($action === 'logout') {
     go('login.php');
 }
 
+// Normalizza un indirizzo: su WhatsApp un numero di telefono diventa @s.whatsapp.net.
+function normalize_address(string $channel, string $address): string
+{
+    if ($channel === 'whatsapp' && $address !== '' && !str_contains($address, '@')) {
+        return preg_replace('/\D+/', '', $address) . '@s.whatsapp.net';
+    }
+    return $address;
+}
+
 if ($action === 'queue') {
     $channel = ($_POST['channel'] ?? '') === 'whatsapp' ? 'whatsapp' : 'telegram';
     $chat = trim((string)($_POST['chat_id'] ?? ''));
     $text = trim((string)($_POST['text'] ?? ''));
     $when = trim((string)($_POST['send_at'] ?? ''));
 
-    // WhatsApp: accetto anche solo il numero e lo trasformo in JID.
-    if ($channel === 'whatsapp' && $chat !== '' && !str_contains($chat, '@')) {
-        $chat = preg_replace('/\D+/', '', $chat) . '@s.whatsapp.net';
+    // Se è scelto un contatto dalla rubrica, canale e indirizzo vengono da lì.
+    $contactId = (int)($_POST['contact_id'] ?? 0);
+    if ($contactId > 0) {
+        $st = $pdo->prepare('SELECT channel, address FROM contacts WHERE id = ?');
+        $st->execute([$contactId]);
+        if ($c = $st->fetch()) {
+            $channel = $c['channel'];
+            $chat = $c['address'];
+        }
     }
+    $chat = normalize_address($channel, $chat);
 
     $ok = $chat !== '' && $text !== '' && mb_strlen($text) <= 4000;
     $sendAt = time();
@@ -53,6 +69,35 @@ if ($action === 'cancel') {
     $st = $pdo->prepare("UPDATE outbox SET status = 'cancelled' WHERE id = ? AND status = 'pending'");
     $st->execute([(int)($_POST['id'] ?? 0)]);
     go('scheduled.php');
+}
+
+if ($action === 'contact_add') {
+    $name = trim((string)($_POST['name'] ?? ''));
+    $channel = ($_POST['channel'] ?? '') === 'whatsapp' ? 'whatsapp' : 'telegram';
+    $address = normalize_address($channel, trim((string)($_POST['address'] ?? '')));
+
+    // Telegram: chat_id numerico (negativo per i gruppi).
+    $valid = $name !== '' && mb_strlen($name) <= 80 && $address !== '';
+    if ($valid && $channel === 'telegram') {
+        $valid = (bool)preg_match('/^-?\d+$/', $address);
+    }
+    if (!$valid) {
+        go('contacts.php?err=invalid');
+    }
+
+    try {
+        $st = $pdo->prepare('INSERT INTO contacts (name, channel, address) VALUES (?, ?, ?)');
+        $st->execute([$name, $channel, $address]);
+    } catch (PDOException) {
+        go('contacts.php?err=dup');
+    }
+    go('contacts.php?ok=1');
+}
+
+if ($action === 'contact_delete') {
+    $st = $pdo->prepare('DELETE FROM contacts WHERE id = ?');
+    $st->execute([(int)($_POST['id'] ?? 0)]);
+    go('contacts.php');
 }
 
 go('index.php');

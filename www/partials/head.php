@@ -9,5 +9,6 @@
   <title><?= h($title) ?> — Home</title>
   <link rel="stylesheet" href="assets/app.css" />
   <link rel="stylesheet" href="assets/messaging.css" />
+  <link rel="stylesheet" href="assets/liquid.css" />
 </head>
 <body>

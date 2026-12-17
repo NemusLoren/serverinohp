@@ -5,6 +5,7 @@ $navItems = [
     'todo' => ['index.php', 'Todo'],
     'messages' => ['messages.php', 'Messaggi'],
     'scheduled' => ['scheduled.php', 'Programmati'],
+    'contacts' => ['contacts.php', 'Contatti'],
     'compose' => ['compose.php', 'Nuovo messaggio'],
     'whatsapp' => ['whatsapp.php', 'WhatsApp'],
 ];

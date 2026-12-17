@@ -41,6 +41,13 @@ function db(): PDO
         );
         CREATE INDEX IF NOT EXISTS idx_outbox_due ON outbox(status, send_at);
         CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE IF NOT EXISTS contacts (
+            id      INTEGER PRIMARY KEY AUTOINCREMENT,
+            name    TEXT NOT NULL,
+            channel TEXT NOT NULL,              -- telegram | whatsapp
+            address TEXT NOT NULL,              -- chat_id Telegram | JID WhatsApp
+            UNIQUE (channel, address)
+        );
         SQL);
     return $pdo;
 }

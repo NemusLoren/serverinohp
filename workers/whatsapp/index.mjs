@@ -80,14 +80,24 @@ async function start() {
   });
 }
 
+// I numeri di telefono (@s.whatsapp.net) vanno verificati: WhatsApp può usare un identificatore diverso.
+// Gli indirizzi @lid e i gruppi sono già validi e si usano così come sono.
+async function resolveJid(addr) {
+  if (!addr.endsWith('@s.whatsapp.net')) return addr;
+  const [r] = (await sock.onWhatsApp(addr.split('@')[0])) ?? [];
+  if (!r?.exists) throw new Error('numero non presente su WhatsApp');
+  return r.jid;
+}
+
 // Invio dei messaggi in coda.
 setInterval(async () => {
   if (!ready) return;
   for (const row of dueOut.all(now())) {
     try {
-      await sock.sendMessage(row.chat_id, { text: row.text });
+      const jid = await resolveJid(row.chat_id);
+      await sock.sendMessage(jid, { text: row.text });
       markOut.run('sent', null, row.id);
-      insMsg.run('whatsapp', 'out', row.chat_id, null, row.text, now());
+      insMsg.run('whatsapp', 'out', jid, null, row.text, now());
     } catch (e) {
       markOut.run('error', String(e?.message ?? e), row.id);
       console.error('invio fallito #' + row.id, e?.message ?? e);
