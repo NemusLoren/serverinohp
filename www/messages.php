@@ -98,12 +98,32 @@ require __DIR__ . '/partials/page_top.php';
     <?php
     $headName = $selInfo ? conv_name($selInfo) : $selChat;
     ?>
+    <?php
+    $inContacts = false;
+    if ($selChat !== '') {
+        $stc = $pdo->prepare('SELECT 1 FROM contacts WHERE channel = ? AND address = ? LIMIT 1');
+        $stc->execute([$selChannel, $selChat]);
+        $inContacts = (bool)$stc->fetchColumn();
+    }
+    $chatBack = 'messages.php?chat=' . urlencode($selChannel . '|' . $selChat);
+    ?>
     <header class="chat-head">
       <span class="avatar<?= $selChannel === 'whatsapp' ? ' wa' : '' ?>"><?= h(initials($headName)) ?></span>
       <div>
         <div class="who"><?= h($headName) ?></div>
         <div class="sub"><?= $selChannel === 'whatsapp' ? 'WhatsApp' : 'Telegram' ?> · <?= h($selChat) ?></div>
       </div>
+      <?php if ($selChat !== '' && !$inContacts): ?>
+        <form method="post" action="actions.php" style="margin-left:auto">
+          <input type="hidden" name="action" value="contact_add">
+          <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+          <input type="hidden" name="name" value="<?= h($headName) ?>">
+          <input type="hidden" name="channel" value="<?= h($selChannel) ?>">
+          <input type="hidden" name="address" value="<?= h($selChat) ?>">
+          <input type="hidden" name="back" value="<?= h($chatBack) ?>">
+          <button class="btn btn-sm" type="submit">+ Salva in rubrica</button>
+        </form>
+      <?php endif; ?>
     </header>
 
     <div class="chat-thread" id="thread">
@@ -129,7 +149,7 @@ require __DIR__ . '/partials/page_top.php';
       <?php foreach ($pending as $p): ?>
         <div class="bubble out <?= $p['status'] === 'error' ? 'error' : 'pending' ?>">
           <div class="bubble-text"><?= h($p['text']) ?></div>
-          <div class="bubble-meta"><?= $p['status'] === 'error' ? 'errore: ' . h($p['error']) : 'in invio…' ?></div>
+          <div class="bubble-meta"><?= $p['status'] === 'error' ? 'errore: ' . h($p['error']) : ((int)$p['send_at'] > time() ? 'programmato per ' . h(date('d/m H:i', (int)$p['send_at'])) : 'in invio…') ?></div>
         </div>
       <?php endforeach; ?>
     </div>
@@ -148,7 +168,8 @@ require __DIR__ . '/partials/page_top.php';
       </div>
       <div class="compose-row">
         <textarea id="msg-text" class="textarea" name="text" rows="1" maxlength="4000" required placeholder="Scrivi un messaggio"></textarea>
-        <button class="btn btn-primary" type="submit">Invia</button>
+        <input type="datetime-local" name="send_at" class="input" title="Programma l'invio (lascia vuoto per inviare ora)" style="max-width:220px" onchange="document.getElementById('msg-send').textContent = this.value ? 'Programma' : 'Invia'">
+        <button class="btn btn-primary" type="submit" id="msg-send">Invia</button>
       </div>
     </form>
     <script>

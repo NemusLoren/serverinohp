@@ -83,17 +83,20 @@ if ($action === 'contact_add') {
     if ($valid && $channel === 'telegram') {
         $valid = (bool)preg_match('/^-?\d+$/', $address);
     }
+    // Da una chat: torna alla stessa conversazione (solo percorsi messages.php interni).
+    $back = (string)($_POST['back'] ?? '');
+    $fromChat = str_starts_with($back, 'messages.php?');
     if (!$valid) {
-        go('contacts.php?err=invalid');
+        go($fromChat ? $back : 'contacts.php?err=invalid');
     }
 
     try {
         $st = $pdo->prepare('INSERT INTO contacts (name, channel, address) VALUES (?, ?, ?)');
         $st->execute([$name, $channel, $address]);
     } catch (PDOException) {
-        go('contacts.php?err=dup');
+        go($fromChat ? $back : 'contacts.php?err=dup');
     }
-    go('contacts.php?ok=1');
+    go($fromChat ? $back : 'contacts.php?ok=1');
 }
 
 if ($action === 'contact_delete') {
