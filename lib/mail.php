@@ -6,7 +6,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/db.php';
 
-const MAIL_TOOLS = ['mail_accounts', 'mail_folders', 'mail_search', 'mail_read'];
+// thunderbird_open non è un tool MCP: il worker apre Thunderbird nella sessione grafica di leandro.
+const MAIL_TOOLS = ['mail_accounts', 'mail_folders', 'mail_search', 'mail_read', 'thunderbird_open'];
 const MAIL_WORKER_STALE = 30; // secondi senza heartbeat = worker non attivo
 
 function mail_schema(): void

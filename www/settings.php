@@ -88,6 +88,22 @@ require __DIR__ . '/partials/page_top.php';
   <p class="muted" style="margin:0">Salvato ora: <strong><?= h($region) ?></strong><?= $model ? ' · ' . h($model) : '' ?></p>
 </section>
 
+<?php require_once __DIR__ . '/../lib/postmark.php'; ?>
+<!-- Postmark: invio email (token solo nel file del server) -->
+<section class="widget" id="postmark">
+  <div class="widget-head">
+    <h2 class="widget-title">Postmark · email</h2>
+    <span class="msg-tag"><?= postmark_configured() ? 'configurato' : 'da configurare' ?></span>
+  </div>
+  <p class="muted" style="margin:0">Il token e il mittente stanno in <code>/etc/home-dashboard/env</code>, mai in chat né nel repo. Il mittente deve essere un indirizzo verificato in Postmark.</p>
+  <form method="post" action="actions.php" class="inline-form">
+    <input type="hidden" name="action" value="postmark_test">
+    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+    <input class="input" type="email" name="to" placeholder="Indirizzo per la prova" required>
+    <button class="btn btn-secondary" type="submit" <?= postmark_configured() ? '' : 'disabled' ?>>Invia email di prova</button>
+  </form>
+</section>
+
 <!-- Todo: dati salvati nel browser (copia, ripristino, cancellazione) -->
 <section class="widget" id="todo-dati">
   <div class="widget-head">

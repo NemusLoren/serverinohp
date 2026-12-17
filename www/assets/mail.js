@@ -49,6 +49,7 @@
       if (r.thunderbird) { el.className = 'mail-health ok'; el.lastElementChild.textContent = 'Thunderbird online'; }
       else if (r.worker) { el.className = 'mail-health warn'; el.lastElementChild.textContent = 'Thunderbird offline'; }
       else { el.className = 'mail-health bad'; el.lastElementChild.textContent = 'Worker non attivo'; }
+      $('mailOpenTb').hidden = !(r.worker && !r.thunderbird);
     } catch (e) { /* ignora: riprovo al prossimo giro */ }
   }
 
@@ -132,6 +133,25 @@
     loadList();
   });
   $('mailRefresh').addEventListener('click', () => { loadList(); loadHealth(); });
+
+  // Riapre Thunderbird sul server quando è chiuso, poi ricarica la posta.
+  $('mailOpenTb').addEventListener('click', async () => {
+    const btn = $('mailOpenTb');
+    btn.disabled = true;
+    btn.textContent = 'Apro Thunderbird…';
+    try {
+      const r = await run('thunderbird_open', {}, 100000);
+      if (!r.online) throw new Error('Thunderbird non risponde. Controlla la sessione grafica del server.');
+      await loadHealth();
+      loadFolders();
+      loadList();
+    } catch (e) {
+      $('mailCount').textContent = e.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Apri Thunderbird';
+    }
+  });
 
   loadHealth();
   setInterval(loadHealth, 15000);

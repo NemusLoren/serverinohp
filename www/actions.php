@@ -153,4 +153,21 @@ if ($action === 'bedrock_test') {
     go('settings.php');
 }
 
+// Test Postmark: manda una email di prova all'indirizzo indicato, solo su richiesta esplicita.
+if ($action === 'postmark_test') {
+    require_once __DIR__ . '/../lib/postmark.php';
+    $to = trim((string)($_POST['to'] ?? ''));
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        $_SESSION['flash'] = ['ok' => false, 'msg' => 'Indirizzo email non valido.'];
+    } else {
+        try {
+            postmark_send($to, 'Prova Postmark dalla Home', "Questa è una prova di invio dalla dashboard della Home.\n\nSe la ricevi, Postmark è configurato correttamente.");
+            $_SESSION['flash'] = ['ok' => true, 'msg' => 'Email di prova inviata a ' . $to . '.'];
+        } catch (Throwable $e) {
+            $_SESSION['flash'] = ['ok' => false, 'msg' => $e->getMessage()];
+        }
+    }
+    go('settings.php#postmark');
+}
+
 go('index.php');
