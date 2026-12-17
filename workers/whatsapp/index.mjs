@@ -1,0 +1,91 @@
+// Worker WhatsApp (libreria non ufficiale Baileys). Collegamento via QR come "dispositivo collegato".
+// ATTENZIONE: viola i termini di WhatsApp; il numero può essere bloccato. Vedi CLAUDE.md.
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers } from '@whiskeysockets/baileys';
+import { DatabaseSync } from 'node:sqlite';
+import pino from 'pino';
+import qrcode from 'qrcode-terminal';
+
+const AUTH_DIR = process.env.WA_AUTH_DIR ?? '/var/lib/home/wa-auth';
+const DB_PATH = process.env.DB_PATH ?? '/var/lib/home/home.sqlite';
+const log = pino({ level: 'warn' });
+
+const db = new DatabaseSync(DB_PATH);
+// Stesso schema di lib/db.php (IF NOT EXISTS): chiunque parta per primo crea le tabelle.
+db.exec(`
+  PRAGMA journal_mode=WAL;
+  PRAGMA busy_timeout=5000;
+  CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT NOT NULL, direction TEXT NOT NULL,
+    chat_id TEXT NOT NULL, sender TEXT, text TEXT, ts INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_messages_ts ON messages(ts);
+  CREATE TABLE IF NOT EXISTS outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT NOT NULL, chat_id TEXT NOT NULL,
+    text TEXT NOT NULL, send_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+    error TEXT, created_at INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_outbox_due ON outbox(status, send_at);
+  CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT);
+`);
+
+const insMsg = db.prepare('INSERT INTO messages (channel, direction, chat_id, sender, text, ts) VALUES (?, ?, ?, ?, ?, ?)');
+const dueOut = db.prepare("SELECT id, chat_id, text FROM outbox WHERE channel = 'whatsapp' AND status = 'pending' AND send_at <= ? ORDER BY send_at LIMIT 20");
+const markOut = db.prepare('UPDATE outbox SET status = ?, error = ? WHERE id = ?');
+
+const now = () => Math.floor(Date.now() / 1000);
+let sock = null;
+let ready = false;
+
+async function start() {
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  sock = makeWASocket({ auth: state, logger: log, browser: Browsers.ubuntu('Home Dashboard') });
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+    if (qr) {
+      console.log('Scansiona il QR da WhatsApp > Dispositivi collegati:');
+      qrcode.generate(qr, { small: true });
+    }
+    if (connection === 'open') {
+      ready = true;
+      console.log('WhatsApp connesso');
+    }
+    if (connection === 'close') {
+      ready = false;
+      const code = lastDisconnect?.error?.output?.statusCode;
+      if (code === DisconnectReason.loggedOut) {
+        console.error(`Sessione scollegata. Elimina ${AUTH_DIR} e riavvia per ricollegare.`);
+        process.exit(1);
+      }
+      console.log('Connessione chiusa, riconnessione tra 5s');
+      setTimeout(() => start().catch((e) => console.error(e)), 5000);
+    }
+  });
+
+  sock.ev.on('messages.upsert', ({ messages, type }) => {
+    if (type !== 'notify') return;
+    for (const m of messages) {
+      const text = m.message?.conversation ?? m.message?.extendedTextMessage?.text;
+      if (!text) continue;
+      insMsg.run('whatsapp', m.key.fromMe ? 'out' : 'in', m.key.remoteJid, m.pushName ?? null, text, now());
+    }
+  });
+}
+
+// Invio dei messaggi in coda.
+setInterval(async () => {
+  if (!ready) return;
+  for (const row of dueOut.all(now())) {
+    try {
+      await sock.sendMessage(row.chat_id, { text: row.text });
+      markOut.run('sent', null, row.id);
+      insMsg.run('whatsapp', 'out', row.chat_id, null, row.text, now());
+    } catch (e) {
+      markOut.run('error', String(e?.message ?? e), row.id);
+      console.error('invio fallito #' + row.id, e?.message ?? e);
+    }
+  }
+}, 5000);
+
+start().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

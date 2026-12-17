@@ -1,0 +1,60 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/env.php';
+
+// Connessione SQLite condivisa da dashboard e worker.
+// Il database sta in /var/lib/home (fuori dalla web root e dal repo).
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo !== null) {
+        return $pdo;
+    }
+    $path = env_get('DB_PATH', '/var/lib/home/home.sqlite');
+    $pdo = new PDO('sqlite:' . $path, null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    $pdo->exec('PRAGMA journal_mode=WAL');
+    $pdo->exec('PRAGMA busy_timeout=5000');
+    $pdo->exec(<<<SQL
+        CREATE TABLE IF NOT EXISTS messages (
+            id        INTEGER PRIMARY KEY AUTOINCREMENT,
+            channel   TEXT NOT NULL,            -- telegram | whatsapp
+            direction TEXT NOT NULL,            -- in | out
+            chat_id   TEXT NOT NULL,
+            sender    TEXT,
+            text      TEXT,
+            ts        INTEGER NOT NULL          -- unix time
+        );
+        CREATE INDEX IF NOT EXISTS idx_messages_ts ON messages(ts);
+        CREATE TABLE IF NOT EXISTS outbox (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            channel    TEXT NOT NULL,
+            chat_id    TEXT NOT NULL,
+            text       TEXT NOT NULL,
+            send_at    INTEGER NOT NULL,        -- unix time: quando inviare
+            status     TEXT NOT NULL DEFAULT 'pending', -- pending | sent | error | cancelled
+            error      TEXT,
+            created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_outbox_due ON outbox(status, send_at);
+        CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT);
+        SQL);
+    return $pdo;
+}
+
+function state_get(string $key, string $default = ''): string
+{
+    $st = db()->prepare('SELECT v FROM state WHERE k = ?');
+    $st->execute([$key]);
+    $v = $st->fetchColumn();
+    return $v === false ? $default : (string)$v;
+}
+
+function state_set(string $key, string $value): void
+{
+    $st = db()->prepare('INSERT INTO state (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v');
+    $st->execute([$key, $value]);
+}

@@ -1,0 +1,90 @@
+<?php
+declare(strict_types=1);
+
+// Worker Telegram: long polling (getUpdates), salva i messaggi ricevuti in SQLite
+// e invia i messaggi in coda (outbox) quando è il loro momento. Nessun IP pubblico richiesto.
+
+require_once __DIR__ . '/../../lib/db.php';
+
+$token = env_get('TELEGRAM_BOT_TOKEN', '') ?? '';
+if ($token === '') {
+    fwrite(STDERR, "TELEGRAM_BOT_TOKEN mancante in /etc/home-dashboard/env\n");
+    exit(1);
+}
+$api = 'https://api.telegram.org/bot' . $token . '/';
+
+function tg(string $api, string $method, array $params = []): mixed
+{
+    $ch = curl_init($api . $method);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => http_build_query($params),
+        CURLOPT_TIMEOUT => 70,
+    ]);
+    $body = curl_exec($ch);
+    if ($body === false) {
+        $err = curl_error($ch);
+        curl_close($ch);
+        throw new RuntimeException('curl: ' . $err);
+    }
+    curl_close($ch);
+    $data = json_decode((string)$body, true);
+    if (!is_array($data) || empty($data['ok'])) {
+        throw new RuntimeException('Telegram: ' . ($data['description'] ?? 'risposta non valida'));
+    }
+    return $data['result'];
+}
+
+function log_line(string $msg): void
+{
+    fwrite(STDOUT, date('c') . ' ' . $msg . "\n");
+}
+
+$pdo = db();
+$insMsg = $pdo->prepare('INSERT INTO messages (channel, direction, chat_id, sender, text, ts) VALUES (?, ?, ?, ?, ?, ?)');
+
+// Se era attivo un webhook, getUpdates non funziona: lo rimuovo.
+try {
+    tg($api, 'deleteWebhook', ['drop_pending_updates' => 'false']);
+} catch (Throwable $e) {
+    log_line('deleteWebhook: ' . $e->getMessage());
+}
+
+log_line('worker Telegram avviato');
+
+while (true) {
+    try {
+        $offset = (int)state_get('tg_offset', '0');
+        $updates = tg($api, 'getUpdates', [
+            'offset' => $offset,
+            'timeout' => 50,
+            'allowed_updates' => json_encode(['message']),
+        ]);
+
+        foreach ($updates as $u) {
+            $m = $u['message'] ?? null;
+            if ($m !== null && isset($m['text'])) {
+                $sender = $m['from']['username'] ?? ($m['from']['first_name'] ?? null);
+                $insMsg->execute(['telegram', 'in', (string)$m['chat']['id'], $sender, $m['text'], (int)$m['date']]);
+            }
+            state_set('tg_offset', (string)($u['update_id'] + 1));
+        }
+
+        // Invio messaggi programmati e dovuti.
+        $due = $pdo->query("SELECT id, chat_id, text FROM outbox WHERE channel = 'telegram' AND status = 'pending' AND send_at <= " . time() . ' ORDER BY send_at LIMIT 20')->fetchAll();
+        foreach ($due as $row) {
+            try {
+                tg($api, 'sendMessage', ['chat_id' => $row['chat_id'], 'text' => $row['text']]);
+                $pdo->prepare("UPDATE outbox SET status = 'sent', error = NULL WHERE id = ?")->execute([$row['id']]);
+                $insMsg->execute(['telegram', 'out', $row['chat_id'], null, $row['text'], time()]);
+            } catch (Throwable $e) {
+                $pdo->prepare("UPDATE outbox SET status = 'error', error = ? WHERE id = ?")->execute([$e->getMessage(), $row['id']]);
+                log_line('invio fallito #' . $row['id'] . ': ' . $e->getMessage());
+            }
+        }
+    } catch (Throwable $e) {
+        log_line('errore: ' . $e->getMessage());
+        sleep(5);
+    }
+}

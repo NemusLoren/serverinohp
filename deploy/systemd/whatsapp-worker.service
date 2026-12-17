@@ -1,0 +1,20 @@
+[Unit]
+Description=Home dashboard - worker WhatsApp (Baileys)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=leandro
+Group=www-data
+WorkingDirectory=/var/www/home/workers/whatsapp
+EnvironmentFile=/etc/home-dashboard/env
+ExecStart=/usr/bin/node /var/www/home/workers/whatsapp/index.mjs
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/home
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
