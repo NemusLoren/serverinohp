@@ -60,6 +60,19 @@
 .read-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; font-size: 15px; border-top: 1px solid var(--border-subtle); padding-top: 16px; }
 .read-note { font-size: 12px; color: var(--text-muted); margin-top: 12px; }
 .mail-empty { padding: 30px; text-align: center; color: var(--text-muted); }
+.mail-head-actions { display: flex; gap: 6px; }
+
+/* Priorità AI */
+.prio { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-right: 6px; }
+.prio-high { background: #fee2e2; color: #991b1b; }
+.prio-medium { background: #fef3c7; color: #92400e; }
+.prio-low { background: #e0f2fe; color: #075985; }
+
+/* Crea task in Todo */
+.mail-task { margin-top: 22px; padding: 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg-surface-2); }
+.mail-task h3 { margin: 0 0 8px; font-size: 14px; }
+.mail-task-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.mail-task-row label { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); }
 .mail-error { padding: 14px; color: var(--danger, #dc2626); }
 
 /* Mobile: una colonna alla volta */

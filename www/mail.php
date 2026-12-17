@@ -30,7 +30,10 @@ require __DIR__ . '/partials/head.php';
     </form>
     <div class="mail-list-head">
       <span id="mailCount">Caricamento…</span>
-      <button class="btn btn-ghost btn-sm" id="mailRefresh" type="button">Aggiorna</button>
+      <span class="mail-head-actions">
+        <button class="btn btn-secondary btn-sm" id="mailAi" type="button">Priorità AI</button>
+        <button class="btn btn-ghost btn-sm" id="mailRefresh" type="button">Aggiorna</button>
+      </span>
     </div>
     <div id="mailItems" class="mail-items" role="list"></div>
   </section>

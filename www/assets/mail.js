@@ -1,10 +1,17 @@
-// Posta: elenco e lettura dei messaggi tramite la coda (api/mail.php).
+// Posta: elenco, lettura, priorità con AI (Bedrock) e creazione di task in Todo.
 (function () {
   const csrf = document.querySelector('meta[name="csrf"]')?.content || '';
+  const TODO_KEY = 'chrome_todo_hub_v1';
+  const RANK = { high: 0, medium: 1, low: 2 };
+  const LABEL = { high: 'Alta', medium: 'Media', low: 'Bassa' };
   const $ = (id) => document.getElementById(id);
-  const state = { folder: '/INBOX', query: '', activeId: null };
+  const state = { folder: '/INBOX', query: '', activeId: null, list: [], prio: {} };
 
   function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
+  function isoLocal(d) {
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
 
   // Mette un comando in coda e aspetta il risultato (polling leggero).
   async function run(tool, args, timeoutMs = 40000) {
@@ -27,16 +34,27 @@
   }
 
   function friendly(code) {
-    if (code === 'thunderbird_offline') return 'Thunderbird sul server non è aperto. Aprilo nella sessione grafica e riprova.';
+    if (code === 'thunderbird_offline') return 'Thunderbird sul server non è aperto. Usa il pulsante "Apri Thunderbird".';
     if (code === 'worker_riavviato') return 'Il worker si è riavviato durante la richiesta. Riprova.';
     return code || 'Errore sconosciuto.';
+  }
+
+  // Chiama l'AI del server (Bedrock). Il browser non vede mai la chiave.
+  async function askAi(system, user) {
+    const res = await fetch('api/ai.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf },
+      body: JSON.stringify({ system, user })
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error?.message || 'AI non disponibile.');
+    return body.text || '';
   }
 
   function fmtDate(s) {
     const d = new Date(s);
     if (isNaN(d)) return s || '';
-    const today = new Date();
-    const same = d.toDateString() === today.toDateString();
+    const same = d.toDateString() === new Date().toDateString();
     return same
       ? d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
       : d.toLocaleDateString('it-IT', { day: '2-digit', month: 'short' });
@@ -50,7 +68,7 @@
       else if (r.worker) { el.className = 'mail-health warn'; el.lastElementChild.textContent = 'Thunderbird offline'; }
       else { el.className = 'mail-health bad'; el.lastElementChild.textContent = 'Worker non attivo'; }
       $('mailOpenTb').hidden = !(r.worker && !r.thunderbird);
-    } catch (e) { /* ignora: riprovo al prossimo giro */ }
+    } catch (e) { /* riprovo al prossimo giro */ }
   }
 
   async function loadFolders() {
@@ -63,6 +81,7 @@
         </button>`).join('');
       $('mailFolders').querySelectorAll('.mail-folder').forEach((b) => b.addEventListener('click', () => {
         state.folder = b.dataset.path; state.query = ''; $('mailQuery').value = '';
+        state.prio = {};
         loadList();
         loadFolders();
       }));
@@ -76,30 +95,112 @@
       const args = { account: 'account1', folder: state.folder, limit: 40 };
       if (state.query) args.text = state.query;
       const r = await run('mail_search', args);
-      const msgs = r.messages || [];
-      $('mailCount').textContent = msgs.length ? `${msgs.length} messaggi${r.truncated ? ' (primi)' : ''}` : 'Nessun messaggio';
-      if (!msgs.length) {
-        $('mailItems').innerHTML = '<div class="mail-empty">Nessun messaggio in questa cartella.</div>';
-        return;
-      }
-      $('mailItems').innerHTML = msgs.map((m) => `
-        <button class="mail-item${m.read ? ' is-read' : ''}${m.id === state.activeId ? ' is-active' : ''}" data-id="${esc(m.id)}" type="button" role="listitem">
-          <span class="unread" aria-hidden="true"></span>
-          <span style="min-width:0">
-            <span class="from" style="display:block">${esc(m.from?.name || m.from?.address || 'Sconosciuto')}</span>
-            <span class="subj" style="display:block">${esc(m.subject || '(senza oggetto)')}</span>
-          </span>
-          <span class="when">${esc(fmtDate(m.date))}</span>
-        </button>`).join('');
-      $('mailItems').querySelectorAll('.mail-item').forEach((b) => b.addEventListener('click', () => openMessage(b.dataset.id)));
+      state.list = r.messages || [];
+      $('mailCount').textContent = state.list.length ? `${state.list.length} messaggi${r.truncated ? ' (primi)' : ''}` : 'Nessun messaggio';
+      renderList();
     } catch (e) {
       $('mailCount').textContent = '';
       $('mailItems').innerHTML = `<div class="mail-error">${esc(e.message)}</div>`;
     }
   }
 
+  function renderList() {
+    const msgs = [...state.list];
+    // Con la priorità AI: prima le più urgenti. Senza, ordine del server.
+    msgs.sort((a, b) => (RANK[state.prio[a.id]?.priority] ?? 3) - (RANK[state.prio[b.id]?.priority] ?? 3));
+    if (!msgs.length) {
+      $('mailItems').innerHTML = '<div class="mail-empty">Nessun messaggio in questa cartella.</div>';
+      return;
+    }
+    $('mailItems').innerHTML = msgs.map((m) => {
+      const p = state.prio[m.id];
+      const badge = p ? `<span class="prio prio-${esc(p.priority)}" title="${esc(p.reason)}">${LABEL[p.priority] || ''}</span>` : '';
+      return `
+        <button class="mail-item${m.read ? ' is-read' : ''}${m.id === state.activeId ? ' is-active' : ''}" data-id="${esc(m.id)}" type="button" role="listitem">
+          <span class="unread" aria-hidden="true"></span>
+          <span style="min-width:0">
+            <span class="from" style="display:block">${esc(m.from?.name || m.from?.address || 'Sconosciuto')}</span>
+            <span class="subj" style="display:block">${esc(m.subject || '(senza oggetto)')}</span>
+            ${p?.reason ? `<span class="prev" style="display:block">${esc(p.reason)}</span>` : ''}
+          </span>
+          <span class="when">${badge}${esc(fmtDate(m.date))}</span>
+        </button>`;
+    }).join('');
+    $('mailItems').querySelectorAll('.mail-item').forEach((b) => b.addEventListener('click', () => openMessage(b.dataset.id)));
+  }
+
+  // Priorità e scadenze proposte dall'AI in base a mittente, oggetto e data: nessun corpo della mail.
+  async function rankWithAi() {
+    const btn = $('mailAi');
+    if (!state.list.length) return;
+    btn.disabled = true;
+    btn.textContent = 'Analizzo…';
+    try {
+      const input = state.list.map((m) => ({
+        id: m.id,
+        da: m.from?.name || m.from?.address || '',
+        oggetto: m.subject || '',
+        data: m.date,
+        letta: !!m.read
+      }));
+      const system = 'Ordini le email per urgenza. Rispondi SOLO con un array JSON, senza testo prima o dopo, nel formato: '
+        + '[{"id":"...","priorita":"high|medium|low","motivo":"massimo 12 parole","scadenza":"YYYY-MM-DD oppure stringa vuota"}]. '
+        + 'Usa solo i dati forniti. Scadenza solo se l\'oggetto indica una data o una richiesta con termine.';
+      const text = await askAi(system, 'Email:\n' + JSON.stringify(input));
+      const arr = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));
+      state.prio = {};
+      arr.forEach((x) => {
+        if (x && x.id) state.prio[String(x.id)] = { priority: ['high', 'medium', 'low'].includes(x.priorita) ? x.priorita : 'medium', reason: String(x.motivo || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(x.scadenza || '') ? x.scadenza : '' };
+      });
+      renderList();
+      $('mailCount').textContent = `Priorità AI su ${arr.length} messaggi`;
+    } catch (e) {
+      $('mailCount').textContent = 'Priorità AI non disponibile: ' + e.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Priorità AI';
+    }
+  }
+
+  // Crea il task in Todo nella lista "Posta". Scrive nello stesso archivio del browser usato da Todo.
+  function addTaskFromMail(meta, priority, dueDate) {
+    let data = null;
+    try { data = JSON.parse(localStorage.getItem(TODO_KEY) || 'null'); } catch (e) { data = null; }
+    if (!data || !Array.isArray(data.tasks) || !Array.isArray(data.lists)) {
+      throw new Error('Todo non è ancora inizializzato in questo browser: apri prima la pagina Todo.');
+    }
+    if (data.tasks.some((t) => t.mailRef === meta.id)) return 'exists';
+    let list = data.lists.find((l) => l.name === 'Posta' && !l.archived);
+    if (!list) {
+      list = { id: 'list-posta-' + Date.now().toString(36), name: 'Posta', description: 'Task creati dalle email', emoji: '✉️', color: '#0ea5e9', archived: false, createdAt: new Date().toISOString() };
+      data.lists.push(list);
+    }
+    const from = meta.from?.name || meta.from?.address || '';
+    data.tasks.unshift({
+      id: 'task-mail-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      listId: list.id,
+      title: meta.subject || '(senza oggetto)',
+      notes: `Da: ${from}\nRicevuta: ${meta.date || ''}`,
+      priority: ['high', 'medium', 'low'].includes(priority) ? priority : 'medium',
+      dueDate: dueDate || '',
+      remindAt: '',
+      notifiedFor: '',
+      recurrence: 'none',
+      checklist: [],
+      tagIds: [],
+      completed: false,
+      archived: false,
+      createdAt: new Date().toISOString(),
+      mailRef: meta.id
+    });
+    data.updatedAt = new Date().toISOString();
+    localStorage.setItem(TODO_KEY, JSON.stringify(data));
+    return 'ok';
+  }
+
   async function openMessage(id) {
     state.activeId = id;
+    const meta = state.list.find((m) => m.id === id) || {};
     document.querySelectorAll('.mail-item').forEach((b) => b.classList.toggle('is-active', b.dataset.id === id));
     $('mail').classList.add('show-read');
     $('mailRead').innerHTML = '<p class="empty">Carico il messaggio…</p>';
@@ -108,6 +209,9 @@
       const h = m.headers || {};
       const auth = m.auth || {};
       const badge = (k, v) => `<span class="auth-badge ${v === 'pass' ? 'pass' : v === 'fail' ? 'fail' : ''}">${esc(k)}: ${esc(v || 'n/d')}</span>`;
+      const p = state.prio[id] || {};
+      const defDue = p.due || isoLocal(new Date(Date.now() + 2 * 864e5));
+      const defPrio = p.priority || 'medium';
       $('mailRead').innerHTML = `
         <button class="btn btn-ghost btn-sm mail-back" type="button" id="mailBack">← Elenco</button>
         <h2 class="read-subject">${esc(h.subject || '(senza oggetto)')}</h2>
@@ -120,8 +224,31 @@
         <div class="auth-row">${badge('SPF', auth.spf)}${badge('DKIM', auth.dkim)}${badge('DMARC', auth.dmarc)}</div>
         <div class="read-body">${esc(m.text || '(nessun testo)')}</div>
         ${m.truncated ? '<p class="read-note">Messaggio troncato alla lunghezza massima.</p>' : ''}
-        ${m.attachments && m.attachments.length ? `<p class="read-note">Allegati: ${m.attachments.length}</p>` : ''}`;
+        <section class="mail-task" aria-label="Crea task in Todo">
+          <h3>Crea task in Todo</h3>
+          ${p.reason ? `<p class="read-note">Suggerimento AI: ${esc(p.reason)}</p>` : ''}
+          <div class="mail-task-row">
+            <label>Priorità
+              <select id="mtPrio" class="select">
+                ${['high', 'medium', 'low'].map((k) => `<option value="${k}"${k === defPrio ? ' selected' : ''}>${LABEL[k]}</option>`).join('')}
+              </select>
+            </label>
+            <label>Scadenza
+              <input id="mtDue" class="input" type="date" value="${esc(defDue)}">
+            </label>
+            <button id="mtAdd" class="btn btn-primary" type="button">Aggiungi a Todo</button>
+          </div>
+          <p id="mtMsg" class="read-note" role="status"></p>
+        </section>`;
       $('mailBack').addEventListener('click', () => $('mail').classList.remove('show-read'));
+      $('mtAdd').addEventListener('click', () => {
+        try {
+          const r = addTaskFromMail({ ...meta, id, subject: h.subject || meta.subject, from: meta.from, date: h.date || meta.date }, $('mtPrio').value, $('mtDue').value);
+          $('mtMsg').textContent = r === 'exists' ? 'Questa mail è già in Todo.' : 'Task creato nella lista Posta.';
+        } catch (e) {
+          $('mtMsg').textContent = e.message;
+        }
+      });
     } catch (e) {
       $('mailRead').innerHTML = `<div class="mail-error">${esc(e.message)}</div>`;
     }
@@ -133,6 +260,7 @@
     loadList();
   });
   $('mailRefresh').addEventListener('click', () => { loadList(); loadHealth(); });
+  $('mailAi').addEventListener('click', rankWithAi);
 
   // Riapre Thunderbird sul server quando è chiuso, poi ricarica la posta.
   $('mailOpenTb').addEventListener('click', async () => {
