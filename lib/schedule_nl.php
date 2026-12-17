@@ -8,6 +8,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/bedrock.php';
 require_once __DIR__ . '/recurring.php';
+require_once __DIR__ . '/llm_local.php';
 
 const NL_PENDING_TTL = 600;
 
@@ -82,18 +83,28 @@ function nl_handle(string $userText): string
         . "Rubrica: " . json_encode($contacts, JSON_UNESCAPED_UNICODE) . "\n"
         . "Messaggio: " . $userText;
 
-    try {
-        $raw = bedrock_chat($region, $model, nl_system_prompt(), $ctx, 1024);
-    } catch (Throwable $e) {
-        return 'Non riesco a interpretare il messaggio (' . $e->getMessage() . ').';
+    // Prima il modello locale (gratis, nessun dato esce dal server). Se sbaglia formato, Bedrock.
+    $p = null;
+    $localRaw = llm_local_generate(nl_system_prompt(), $ctx, true, 400, 60);
+    if ($localRaw !== null) {
+        $p = nl_parse_json($localRaw);
     }
-    $p = nl_parse_json($raw);
+    if (!$p || !in_array((string)($p['azione'] ?? ''), ['programma', 'ricorrente', 'nessuna'], true)) {
+        try {
+            $raw = bedrock_chat($region, $model, nl_system_prompt(), $ctx, 1024);
+        } catch (Throwable $e) {
+            return 'Non riesco a interpretare il messaggio (' . $e->getMessage() . ').';
+        }
+        $p = nl_parse_json($raw);
+    }
     if ($p === null) {
         return "Non ho capito. Prova così: «manda a Marco domani alle 9: ciao» oppure «ogni mercoledì alle 18 a Laura: riunione».";
     }
     $azione = (string)($p['azione'] ?? 'nessuna');
     if ($azione === 'nessuna') {
-        return "Non è una richiesta di invio. Esempi: «manda a Marco domani alle 9: ciao», «ogni giorno alle 8 a Mamma: buongiorno».";
+        // Non è un comando: domanda semplice, risposta del modello locale.
+        $answer = llm_local_answer($userText);
+        return $answer ?? "Non è una richiesta di invio. Esempi: «manda a Marco domani alle 9: ciao», «ogni giorno alle 8 a Mamma: buongiorno».";
     }
     if (!empty($p['domanda'])) {
         return (string)$p['domanda'];
