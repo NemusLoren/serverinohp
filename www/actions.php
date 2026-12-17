@@ -67,6 +67,37 @@ if ($action === 'queue') {
     go('compose.php?err=1');
 }
 
+if ($action === 'recurring_add') {
+    require_once __DIR__ . '/../lib/recurring.php';
+    [$channel, $chat] = array_pad(explode('|', (string)($_POST['recipient'] ?? ''), 2), 2, '');
+    try {
+        recurring_add([
+            'channel' => $channel,
+            'chat_id' => $chat,
+            'text' => (string)($_POST['text'] ?? ''),
+            'kind' => (string)($_POST['kind'] ?? ''),
+            'every_days' => (int)($_POST['every_days'] ?? 1),
+            'weekdays' => (array)($_POST['weekdays'] ?? []),
+            'time_of_day' => (string)($_POST['time_of_day'] ?? ''),
+        ]);
+    } catch (InvalidArgumentException $e) {
+        go('scheduled.php?err=' . urlencode($e->getMessage()));
+    }
+    go('scheduled.php?ok=1');
+}
+
+if ($action === 'recurring_toggle' || $action === 'recurring_delete') {
+    require_once __DIR__ . '/../lib/recurring.php';
+    recurring_schema();
+    $id = (int)($_POST['id'] ?? 0);
+    if ($action === 'recurring_delete') {
+        $pdo->prepare('DELETE FROM recurring WHERE id = ?')->execute([$id]);
+    } else {
+        $pdo->prepare('UPDATE recurring SET active = 1 - active WHERE id = ?')->execute([$id]);
+    }
+    go('scheduled.php');
+}
+
 if ($action === 'cancel') {
     $st = $pdo->prepare("UPDATE outbox SET status = 'cancelled' WHERE id = ? AND status = 'pending'");
     $st->execute([(int)($_POST['id'] ?? 0)]);

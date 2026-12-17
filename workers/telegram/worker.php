@@ -5,6 +5,11 @@ declare(strict_types=1);
 // e invia i messaggi in coda (outbox) quando è il loro momento. Nessun IP pubblico richiesto.
 
 require_once __DIR__ . '/../../lib/db.php';
+require_once __DIR__ . '/../../lib/recurring.php';
+require_once __DIR__ . '/../../lib/schedule_nl.php';
+
+// Solo la tua chat può programmare messaggi dal bot (TELEGRAM_OWNER_CHAT_ID in /etc/home-dashboard/env).
+$ownerChat = (string)(env_get('TELEGRAM_OWNER_CHAT_ID', '') ?? '');
 
 $token = env_get('TELEGRAM_BOT_TOKEN', '') ?? '';
 if ($token === '') {
@@ -54,6 +59,7 @@ try {
 }
 
 log_line('worker Telegram avviato');
+$lastRecurring = 0;
 
 while (true) {
     try {
@@ -71,8 +77,35 @@ while (true) {
                 $chatId = (string)$m['chat']['id'];
                 $insMsg->execute(['telegram', 'in', $chatId, $sender, $m['text'], (int)$m['date']]);
                 $insContact->execute([$sender ?? $chatId, 'telegram', $chatId]);
+
+                // Comandi in linguaggio naturale: solo dalla tua chat.
+                if ($ownerChat !== '' && $chatId === $ownerChat) {
+                    $said = trim((string)$m['text']);
+                    $norm = mb_strtolower($said);
+                    try {
+                        $reply = in_array($norm, ['sì', 'si', 'sí', 'ok', 'conferma', 'no', 'annulla', 'annullo'], true)
+                            ? nl_confirm($norm)
+                            : null;
+                        $reply ??= nl_handle($said);
+                    } catch (Throwable $e) {
+                        $reply = 'Errore: ' . $e->getMessage();
+                    }
+                    if ($reply !== null) {
+                        tg($api, 'sendMessage', ['chat_id' => $chatId, 'text' => $reply]);
+                    }
+                }
             }
             state_set('tg_offset', (string)($u['update_id'] + 1));
+        }
+
+        // Messaggi ricorrenti: controllo ogni 30 secondi.
+        if (time() - $lastRecurring >= 30) {
+            try {
+                recurring_tick();
+            } catch (Throwable $e) {
+                log_line('ricorrenze: ' . $e->getMessage());
+            }
+            $lastRecurring = time();
         }
 
         // Invio messaggi programmati e dovuti.

@@ -214,45 +214,70 @@
     }
   }
 
-  // Piano giornaliero: un task in Todo (lista "Posta") con una checklist delle email da gestire oggi, per priorità.
-  function makeDailyPlan() {
+  // Piano giornaliero: una pagina con priorità, urgenze e scadenze (salvata sul server),
+  // e un task in Todo (lista "Posta") che rimanda alla pagina.
+  async function makeDailyPlan() {
     const ranked = state.list
       .map((m) => ({ m, p: state.prio[m.id] }))
-      .filter((x) => x.p && (x.p.priority === 'high' || x.p.priority === 'medium'))
-      .sort((a, b) => (RANK[a.p.priority] ?? 3) - (RANK[b.p.priority] ?? 3))
-      .slice(0, 20);
+      .filter((x) => x.p)
+      .sort((a, b) => (RANK[a.p.priority] ?? 3) - (RANK[b.p.priority] ?? 3));
     if (!ranked.length) throw new Error('Calcola prima le priorità AI, poi crea il piano.');
+
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const item = (x) => ({
+      subject: x.m.subject || '',
+      from: x.m.from?.name || x.m.from?.address || '',
+      reason: x.p.reason || '',
+      due: x.p.due || '',
+      priority: x.p.priority
+    });
+    const sections = [
+      { title: 'Urgenti', items: ranked.filter((x) => x.p.priority === 'high').map(item) },
+      { title: 'Per oggi', items: ranked.filter((x) => x.p.priority === 'medium').map(item) },
+      { title: 'Quando puoi', items: ranked.filter((x) => x.p.priority === 'low').map(item) }
+    ];
+
+    const res = await fetch('api/mail.php?action=plan_save', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf },
+      body: JSON.stringify({ date: today, sections })
+    });
+    const saved = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(saved.error || 'Piano non salvato.');
+    const url = saved.url;
+
     let data = null;
     try { data = JSON.parse(localStorage.getItem(TODO_KEY) || 'null'); } catch (e) { data = null; }
     if (!data || !Array.isArray(data.tasks) || !Array.isArray(data.lists)) {
       throw new Error('Todo non è ancora inizializzato in questo browser: apri prima la pagina Todo.');
     }
-    const d = new Date();
-    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const title = `Piano email · ${today.slice(8)}/${today.slice(5, 7)}`;
-    if (data.tasks.some((t) => t.title === title && !t.archived)) return 'exists';
+    const existing = data.tasks.find((t) => t.title === title && !t.archived);
+    const high = sections[0].items.length;
+    const notes = `Piano di oggi: ${high} urgenti, ${sections[1].items.length} per oggi, ${sections[2].items.length} quando puoi.\nApri il piano: ${url}`;
+    if (existing) {
+      existing.notes = notes;
+      data.updatedAt = new Date().toISOString();
+      localStorage.setItem(TODO_KEY, JSON.stringify(data));
+      return 'updated';
+    }
     let list = data.lists.find((l) => l.name === 'Posta' && !l.archived);
     if (!list) {
       list = { id: 'list-posta-' + Date.now().toString(36), name: 'Posta', description: 'Task creati dalle email', emoji: '✉️', color: '#0ea5e9', archived: false, createdAt: new Date().toISOString() };
       data.lists.push(list);
     }
-    const high = ranked.filter((x) => x.p.priority === 'high').length;
-    const checklist = ranked.map((x) => {
-      const from = x.m.from?.name || x.m.from?.address || '';
-      const why = x.p.reason ? ` — ${x.p.reason}` : '';
-      return { id: 'chk-' + Math.random().toString(36).slice(2, 10), text: `${x.m.subject || '(senza oggetto)'} · ${from}${why}`, done: false };
-    });
     data.tasks.unshift({
       id: 'task-plan-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       listId: list.id,
       title,
-      notes: `${ranked.length} email da gestire oggi (${high} alta priorità). Priorità calcolate dall'AI.`,
+      notes,
       priority: high ? 'high' : 'medium',
       dueDate: today,
       remindAt: '',
       notifiedFor: '',
       recurrence: 'none',
-      checklist,
+      checklist: [],
       tagIds: [],
       completed: false,
       archived: false,
@@ -260,7 +285,7 @@
     });
     data.updatedAt = new Date().toISOString();
     localStorage.setItem(TODO_KEY, JSON.stringify(data));
-    return ranked.length;
+    return 'created';
   }
 
   // Crea il task in Todo nella lista "Posta". Scrive nello stesso archivio del browser usato da Todo.
@@ -367,10 +392,11 @@
   });
   $('mailRefresh').addEventListener('click', () => { loadList(); loadHealth(); });
   $('mailAi').addEventListener('click', rankWithAi);
-  $('mailPlan').addEventListener('click', () => {
+  $('mailPlan').addEventListener('click', async () => {
     try {
-      const r = makeDailyPlan();
-      $('mailCount').textContent = r === 'exists' ? 'Piano di oggi già presente in Todo' : `Piano di oggi in Todo: ${r} email`;
+      const r = await makeDailyPlan();
+      $('mailCount').textContent = r === 'created' ? 'Piano di oggi creato: trovi la pagina Piano email e il task in Todo' : 'Piano di oggi aggiornato in Todo';
+      window.open('piano.php?d=' + new Date().toLocaleDateString('sv-SE'), '_blank');
     } catch (e) { $('mailCount').textContent = e.message; }
   });
 

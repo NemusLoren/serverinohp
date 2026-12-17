@@ -37,6 +37,33 @@ if ($action === 'prio_save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     mail_reply(200, ['saved' => mail_prio_save(is_array($in['items'] ?? null) ? $in['items'] : [])]);
 }
 
+if ($action === 'plan_save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_SERVER['HTTP_X_CSRF'] ?? ''))) {
+        mail_reply(400, ['error' => 'Token di sicurezza non valido: ricarica la pagina.']);
+    }
+    $in = json_decode((string)file_get_contents('php://input'), true);
+    $date = (string)($in['date'] ?? '');
+    if (!is_array($in) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !is_array($in['sections'] ?? null)) {
+        mail_reply(400, ['error' => 'Piano non valido.']);
+    }
+    $clean = [];
+    foreach (array_slice($in['sections'], 0, 6) as $sec) {
+        $items = [];
+        foreach (array_slice((array)($sec['items'] ?? []), 0, 40) as $it) {
+            $items[] = [
+                'subject' => mb_substr((string)($it['subject'] ?? ''), 0, 200),
+                'from' => mb_substr((string)($it['from'] ?? ''), 0, 120),
+                'reason' => mb_substr((string)($it['reason'] ?? ''), 0, 200),
+                'due' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($it['due'] ?? '')) ? (string)$it['due'] : '',
+                'priority' => in_array(($it['priority'] ?? ''), ['high', 'medium', 'low'], true) ? $it['priority'] : 'medium',
+            ];
+        }
+        $clean[] = ['title' => mb_substr((string)($sec['title'] ?? ''), 0, 80), 'items' => $items];
+    }
+    state_set('mail_plan_' . $date, json_encode(['date' => $date, 'created' => time(), 'sections' => $clean], JSON_UNESCAPED_UNICODE));
+    mail_reply(200, ['url' => 'piano.php?d=' . $date]);
+}
+
 if ($action === 'job') {
     $job = mail_job((int)($_GET['id'] ?? 0));
     if (!$job) {
