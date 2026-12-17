@@ -94,6 +94,22 @@ function bedrock_models(string $region): array
 }
 
 // Prova reale: manda un messaggio breve al modello scelto e restituisce la risposta e il tempo.
+// Chat con system prompt, usata dall'AI di Todo. Restituisce solo il testo.
+function bedrock_chat(string $region, string $modelId, string $system, string $user, int $maxTokens = 2048): string
+{
+    bedrock_assert_region($region);
+    $r = bedrock_call('https://bedrock-runtime.' . $region . '.amazonaws.com/model/' . rawurlencode($modelId) . '/converse', [
+        'system' => [['text' => $system]],
+        'messages' => [['role' => 'user', 'content' => [['text' => $user]]]],
+        'inferenceConfig' => ['maxTokens' => $maxTokens],
+    ]);
+    $text = '';
+    foreach ($r['output']['message']['content'] ?? [] as $part) {
+        $text .= $part['text'] ?? '';
+    }
+    return trim($text);
+}
+
 function bedrock_converse(string $region, string $modelId, string $prompt): array
 {
     bedrock_assert_region($region);

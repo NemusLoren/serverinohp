@@ -10,6 +10,7 @@ $active = 'todo';
 
 include __DIR__ . '/partials/head_top.html';
 ?>
+  <meta name="csrf" content="<?= h(csrf()) ?>" />
   <link rel="stylesheet" href="assets/app.css" />
   <link rel="stylesheet" href="assets/home.css" />
 </head>

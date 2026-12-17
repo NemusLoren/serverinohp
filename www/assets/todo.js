@@ -2209,7 +2209,7 @@
        ========================================================================= */
     const AI_KEY = "chrome_todo_hub_ai_v1";
     const AI_DEFAULTS = {
-      provider: "openai",
+      provider: "bedrock",
       openaiKey: "",
       openaiModel: "gpt-6.1-terra",
       anthropicKey: "",
@@ -2221,7 +2221,8 @@
     function loadAiSettings() {
       try {
         const s = JSON.parse(localStorage.getItem(AI_KEY) || "{}");
-        return { ...AI_DEFAULTS, ...s, provider: s.provider === "anthropic" ? "anthropic" : "openai" };
+        const provider = ["openai", "anthropic", "bedrock"].includes(s.provider) ? s.provider : "bedrock";
+        return { ...AI_DEFAULTS, ...s, provider };
       } catch (e) {
         return { ...AI_DEFAULTS };
       }
@@ -2230,6 +2231,7 @@
       localStorage.setItem(AI_KEY, JSON.stringify(s));
     }
     function aiActive(s = loadAiSettings()) {
+      if (s.provider === "bedrock") return { key: "server", model: "bedrock", label: "Bedrock" };
       return s.provider === "openai"
         ? { key: s.openaiKey, model: s.openaiModel || AI_DEFAULTS.openaiModel, label: "OpenAI" }
         : { key: s.anthropicKey, model: s.anthropicModel, label: "Claude" };
@@ -2290,6 +2292,16 @@
       const s = loadAiSettings();
       const a = aiActive(s);
       if (!a.key || !a.model) throw new Error("Configura prima chiave e modello nelle impostazioni AI.");
+
+      if (s.provider === "bedrock") {
+        if (image) throw new Error("Con Bedrock l'analisi delle foto non è ancora attiva: scegli OpenAI o Claude nelle impostazioni AI.");
+        const data = await aiFetch("api/ai.php", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRF": document.querySelector('meta[name="csrf"]')?.content || "" },
+          body: JSON.stringify({ system: `${system}\n\nRispondi SOLO con un oggetto JSON valido, senza testo prima o dopo, conforme a questo JSON Schema:\n${JSON.stringify(schema)}`, user })
+        }, 120000);
+        return extractJson(data.text);
+      }
 
       if (s.provider === "openai") {
         const headers = { "Content-Type": "application/json", Authorization: `Bearer ${a.key}` };
@@ -2395,6 +2407,7 @@
           <div class="form-field">
             <label class="form-label" for="aiProvider">Servizio</label>
             <select id="aiProvider" class="select">
+              <option value="bedrock" ${work.provider === "bedrock" ? "selected" : ""}>Amazon Bedrock (predefinito, chiave sul server)</option>
               <option value="openai" ${work.provider === "openai" ? "selected" : ""}>OpenAI (ChatGPT)</option>
               <option value="anthropic" ${work.provider === "anthropic" ? "selected" : ""}>Anthropic (Claude)</option>
             </select>
