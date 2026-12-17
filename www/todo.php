@@ -5,6 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/../lib/web.php';
 require_login();
 
+$tabTitle = 'Todo';
 $title = ''; // il titolo è già nel menu in alto
 $active = 'todo';
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/../lib/web.php';
 require_login();
 
+$tabTitle = 'Posta';
 $title = '';
 $active = 'mail';
 
