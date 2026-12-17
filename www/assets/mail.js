@@ -172,7 +172,7 @@
         letta: !!m.read
       }));
       const system = 'Ordini le email per urgenza. Rispondi SOLO con un array JSON, senza testo prima o dopo, nel formato: '
-        + '[{"id":"...","priorita":"high|medium|low","motivo":"massimo 12 parole","scadenza":"YYYY-MM-DD oppure stringa vuota"}]. '
+        + '[{"id":"...","priorita":"high|medium|low","motivo":"massimo 8 parole","scadenza":"YYYY-MM-DD oppure stringa vuota"}]. '
         + 'Usa solo i dati forniti. Scadenza solo se l\'oggetto indica una data o una richiesta con termine.';
       const text = await askAi(system, 'Email:\n' + JSON.stringify(input));
       const arr = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));

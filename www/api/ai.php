@@ -50,7 +50,7 @@ if ($model === '') {
 }
 
 try {
-    $text = bedrock_chat($region, $model, $system, $user, 2048);
+    $text = bedrock_chat($region, $model, $system, $user, 8192);
 } catch (Throwable $e) {
     ai_reply(502, ['error' => ['message' => 'Bedrock non ha risposto: ' . $e->getMessage()]]);
 }
