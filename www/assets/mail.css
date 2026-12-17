@@ -61,8 +61,17 @@
 .read-note { font-size: 12px; color: var(--text-muted); margin-top: 12px; }
 .mail-empty { padding: 30px; text-align: center; color: var(--text-muted); }
 .mail-head-actions { display: flex; gap: 6px; }
-.mail-danger { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
-.mail-danger #mtTrash { color: var(--danger, #dc2626); }
+.read-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+.mail-trash-btn { color: var(--danger, #dc2626); }
+.mail-trash-btn .ic { width: 14px; height: 14px; }
+.mail-item-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--border-subtle); }
+.mail-item-row .mail-item { flex: 1; min-width: 0; border-bottom: 0; }
+.mail-item-trash {
+  border: 0; background: transparent; color: var(--text-muted); padding: 0 14px; cursor: pointer; display: grid; place-items: center; opacity: 0.45;
+}
+.mail-item-row:hover .mail-item-trash { opacity: 1; }
+.mail-item-trash:hover { color: var(--danger, #dc2626); background: var(--bg-hover); }
+.mail-item-trash .ic { width: 16px; height: 16px; }
 
 /* Priorità AI */
 .prio { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-right: 6px; }

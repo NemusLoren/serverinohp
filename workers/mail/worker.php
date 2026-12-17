@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../lib/mail.php';
 require_once __DIR__ . '/../../lib/mcp.php';
+require_once __DIR__ . '/../../lib/followup.php';
 
 // Una sola istanza alla volta.
 $lockDir = getenv('XDG_RUNTIME_DIR') ?: sys_get_temp_dir();
@@ -43,72 +44,6 @@ function thunderbird_open(): array
         }
     }
     return ['started' => $started, 'online' => false];
-}
-
-// Mail inviate senza risposta: le cerca tra quelle inviate al dominio indicato, controlla la
-// conversazione e, in modalità "apply", le sposta nella cartella "Non risposte".
-// Modalità "dry" (default): elenca soltanto, senza spostare nulla.
-function followup_run(bool $apply): array
-{
-    $domain = strtolower(state_get('followup_domain', '@pesi.it'));
-    $folder = state_get('followup_folder', '/Non risposte');
-    $minAge = max(1, (int)state_get('followup_min_age_h', '48')) * 3600;
-    $sentFolder = state_get('followup_sent_folder', '');
-
-    // Il mio indirizzo, letto dall'account invece di scriverlo nel codice.
-    $accounts = mcp_call('mail_accounts', []);
-    $me = '';
-    foreach ($accounts['accounts'] ?? [] as $a) {
-        if (($a['id'] ?? '') === 'account1') {
-            $me = strtolower((string)($a['address'] ?? ''));
-        }
-    }
-    if ($me === '') {
-        throw new RuntimeException('Account posta non trovato.');
-    }
-
-    $args = ['account' => 'account1', 'from_me' => true, 'to' => $domain, 'limit' => 50];
-    if ($sentFolder !== '') {
-        $args['folder'] = $sentFolder;
-    }
-    $sent = mcp_call('mail_search', $args)['messages'] ?? [];
-
-    $candidates = [];
-    foreach ($sent as $m) {
-        $sentAt = strtotime((string)($m['date'] ?? ''));
-        if ($sentAt === false || $sentAt > time() - $minAge) {
-            continue; // troppo recente: aspetto le 48 ore
-        }
-        $thread = mcp_call('mail_thread', ['account' => 'account1', 'id' => $m['id']])['messages'] ?? [];
-        $replied = false;
-        foreach ($thread as $t) {
-            $from = strtolower((string)($t['from']['address'] ?? ''));
-            $when = strtotime((string)($t['date'] ?? ''));
-            if ($from !== '' && $from !== $me && $when !== false && $when > $sentAt) {
-                $replied = true;
-                break;
-            }
-        }
-        if (!$replied) {
-            $candidates[] = ['id' => $m['id'], 'subject' => mb_substr((string)($m['subject'] ?? ''), 0, 120), 'date' => $m['date'] ?? ''];
-        }
-    }
-
-    $moved = 0;
-    if ($apply && $candidates) {
-        $ids = array_slice(array_column($candidates, 'id'), 0, 20);
-        mcp_call('mail_move', ['account' => 'account1', 'ids' => $ids, 'folder' => $folder]);
-        $moved = count($ids);
-    }
-
-    return [
-        'mode' => $apply ? 'apply' : 'dry',
-        'at' => time(),
-        'checked' => count($sent),
-        'candidates' => $candidates,
-        'moved' => $moved,
-        'folder' => $folder,
-    ];
 }
 
 function heartbeat(bool $online): void

@@ -116,17 +116,45 @@
       const p = state.prio[m.id];
       const badge = p ? `<span class="prio prio-${esc(p.priority)}" title="${esc(p.reason)}">${LABEL[p.priority] || ''}</span>` : '';
       return `
-        <button class="mail-item${m.read ? ' is-read' : ''}${m.id === state.activeId ? ' is-active' : ''}" data-id="${esc(m.id)}" type="button" role="listitem">
-          <span class="unread" aria-hidden="true"></span>
-          <span style="min-width:0">
-            <span class="from" style="display:block">${esc(m.from?.name || m.from?.address || 'Sconosciuto')}</span>
-            <span class="subj" style="display:block">${esc(m.subject || '(senza oggetto)')}</span>
-            ${p?.reason ? `<span class="prev" style="display:block">${esc(p.reason)}</span>` : ''}
-          </span>
-          <span class="when">${badge}${esc(fmtDate(m.date))}</span>
-        </button>`;
+        <div class="mail-item-row">
+          <button class="mail-item${m.read ? ' is-read' : ''}${m.id === state.activeId ? ' is-active' : ''}" data-id="${esc(m.id)}" type="button" role="listitem">
+            <span class="unread" aria-hidden="true"></span>
+            <span style="min-width:0">
+              <span class="from" style="display:block">${esc(m.from?.name || m.from?.address || 'Sconosciuto')}</span>
+              <span class="subj" style="display:block">${esc(m.subject || '(senza oggetto)')}</span>
+              ${p?.reason ? `<span class="prev" style="display:block">${esc(p.reason)}</span>` : ''}
+            </span>
+            <span class="when">${badge}${esc(fmtDate(m.date))}</span>
+          </button>
+          <button class="mail-item-trash" type="button" data-id="${esc(m.id)}" title="Sposta nel Cestino" aria-label="Sposta nel Cestino"><svg class="ic" aria-hidden="true"><use href="#ic-trash"></use></svg></button>
+        </div>`;
     }).join('');
     $('mailItems').querySelectorAll('.mail-item').forEach((b) => b.addEventListener('click', () => openMessage(b.dataset.id)));
+    $('mailItems').querySelectorAll('.mail-item-trash').forEach((b) => b.addEventListener('click', () => trashMail(b.dataset.id)));
+  }
+
+  // Sposta nel Cestino (una mail alla volta, con conferma). Non cancella per sempre.
+  async function trashMail(id) {
+    const meta = state.list.find((m) => m.id === id) || {};
+    const from = meta.from?.name || meta.from?.address || '';
+    const subj = meta.subject || '(senza oggetto)';
+    if (!confirm(`Spostare nel Cestino questa mail?\n\nDa: ${from}\nOggetto: ${subj}\n\nSi può recuperare dal Cestino.`)) return;
+    const btn = $('mtTrash');
+    if (btn) { btn.disabled = true; }
+    try {
+      await run('mail_trash', { account: 'account1', ids: [id], confirmed: true });
+      state.list = state.list.filter((x) => x.id !== id);
+      if (state.activeId === id) {
+        state.activeId = null;
+        $('mail').classList.remove('show-read');
+        $('mailRead').innerHTML = '<p class="empty">Mail spostata nel Cestino.</p>';
+      }
+      renderList();
+      $('mailCount').textContent = `${state.list.length} messaggi · una mail spostata nel Cestino`;
+    } catch (e) {
+      if (btn) btn.disabled = false;
+      $('mailCount').textContent = 'Non spostata: ' + e.message;
+    }
   }
 
   // Priorità e scadenze proposte dall'AI in base a mittente, oggetto e data: nessun corpo della mail.
@@ -213,7 +241,10 @@
       const defDue = p.due || isoLocal(new Date(Date.now() + 2 * 864e5));
       const defPrio = p.priority || 'medium';
       $('mailRead').innerHTML = `
-        <button class="btn btn-ghost btn-sm mail-back" type="button" id="mailBack">← Elenco</button>
+        <div class="read-toolbar">
+          <button class="btn btn-ghost btn-sm mail-back" type="button" id="mailBack">← Elenco</button>
+          <button class="btn btn-secondary btn-sm mail-trash-btn" type="button" id="mtTrash"><svg class="ic" aria-hidden="true"><use href="#ic-trash"></use></svg> Cestino</button>
+        </div>
         <h2 class="read-subject">${esc(h.subject || '(senza oggetto)')}</h2>
         <div class="read-meta">
           <div><b>Da:</b> ${esc(h.from || '')}</div>
@@ -240,31 +271,9 @@
           </div>
           <p id="mtMsg" class="read-note" role="status"></p>
         </section>
-        <div class="mail-danger">
-          <button id="mtTrash" class="btn btn-secondary btn-sm" type="button">Sposta nel Cestino</button>
-          <span class="read-note">Con conferma. Si recupera dal Cestino.</span>
-        </div>`;
+        `;
       $('mailBack').addEventListener('click', () => $('mail').classList.remove('show-read'));
-      $('mtTrash').addEventListener('click', async () => {
-        const subj = h.subject || '(senza oggetto)';
-        const from = meta.from?.name || meta.from?.address || h.from || '';
-        if (!confirm(`Spostare nel Cestino questa mail?\n\nDa: ${from}\nOggetto: ${subj}\n\nPuoi recuperarla dal Cestino.`)) return;
-        const btn = $('mtTrash');
-        btn.disabled = true;
-        btn.textContent = 'Sposto…';
-        try {
-          await run('mail_trash', { account: 'account1', ids: [id], confirmed: true });
-          state.list = state.list.filter((x) => x.id !== id);
-          state.activeId = null;
-          renderList();
-          $('mailCount').textContent = 'Mail spostata nel Cestino';
-          $('mailRead').innerHTML = '<p class="empty">Mail spostata nel Cestino.</p>';
-        } catch (e) {
-          btn.disabled = false;
-          btn.textContent = 'Sposta nel Cestino';
-          $('mtMsg').textContent = e.message;
-        }
-      });
+      $('mtTrash').addEventListener('click', () => trashMail(id));
       $('mtAdd').addEventListener('click', () => {
         try {
           const r = addTaskFromMail({ ...meta, id, subject: h.subject || meta.subject, from: meta.from, date: h.date || meta.date }, $('mtPrio').value, $('mtDue').value);
