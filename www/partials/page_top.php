@@ -5,6 +5,7 @@ $nav = [
     'home' => ['index.php', 'Home', 'ic-home'],
     'todo' => ['todo.php', 'Todo', 'ic-check'],
     'messages' => ['messages.php', 'Messaggi', 'ic-chat'],
+    'mail' => ['mail.php', 'Posta', 'ic-list'],
     'scheduled' => ['scheduled.php', 'Programmati', 'ic-clock'],
     'contacts' => ['contacts.php', 'Contatti', 'ic-users'],
     'compose' => ['compose.php', 'Scrivi', 'ic-send'],

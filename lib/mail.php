@@ -1,0 +1,105 @@
+<?php
+declare(strict_types=1);
+
+// Coda dei comandi posta. Il web inserisce un job, il worker (utente leandro) lo esegue su Thunderbird.
+// Solo lettura per ora: i comandi che modificano la posta non sono in whitelist.
+
+require_once __DIR__ . '/db.php';
+
+const MAIL_TOOLS = ['mail_accounts', 'mail_folders', 'mail_search', 'mail_read'];
+const MAIL_WORKER_STALE = 30; // secondi senza heartbeat = worker non attivo
+
+function mail_schema(): void
+{
+    $pdo = db();
+    $pdo->exec('CREATE TABLE IF NOT EXISTS mail_jobs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at INTEGER NOT NULL,
+        started_at INTEGER,
+        finished_at INTEGER,
+        source TEXT NOT NULL DEFAULT \'web\',
+        tool TEXT NOT NULL,
+        arguments TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT \'pending\',
+        result TEXT,
+        error TEXT
+    )');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_mail_jobs_status ON mail_jobs(status, id)');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS worker_heartbeat (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        at INTEGER NOT NULL,
+        thunderbird_online INTEGER NOT NULL
+    )');
+}
+
+// Controlla tool e argomenti: il web non può chiamare nulla che non sia in whitelist.
+function mail_validate(string $tool, array $a): array
+{
+    if (!in_array($tool, MAIL_TOOLS, true)) {
+        throw new InvalidArgumentException('Comando non consentito.');
+    }
+    $account = (string)($a['account'] ?? 'account1');
+    if (!preg_match('/^account[0-9]{1,3}$/', $account)) {
+        throw new InvalidArgumentException('Account non valido.');
+    }
+    $out = ['account' => $account];
+    switch ($tool) {
+        case 'mail_search':
+            $folder = (string)($a['folder'] ?? '/INBOX');
+            if (!preg_match('#^/[A-Za-z0-9 ._/-]{0,200}$#', $folder)) {
+                throw new InvalidArgumentException('Cartella non valida.');
+            }
+            $out['folder'] = $folder;
+            $out['limit'] = max(1, min(50, (int)($a['limit'] ?? 30)));
+            $text = trim((string)($a['text'] ?? ''));
+            if ($text !== '') {
+                $out['text'] = mb_substr($text, 0, 200);
+            }
+            break;
+        case 'mail_read':
+            $id = (string)($a['id'] ?? '');
+            if ($id === '' || strlen($id) > 200) {
+                throw new InvalidArgumentException('Messaggio non valido.');
+            }
+            $out['id'] = $id;
+            $out['max_chars'] = max(500, min(60000, (int)($a['max_chars'] ?? 20000)));
+            break;
+    }
+    return $out;
+}
+
+function mail_enqueue(string $tool, array $args, string $source = 'web'): int
+{
+    mail_schema();
+    $clean = mail_validate($tool, $args);
+    $st = db()->prepare('INSERT INTO mail_jobs (created_at, source, tool, arguments, status) VALUES (?, ?, ?, ?, ?)');
+    $st->execute([time(), $source, $tool, json_encode($clean, JSON_UNESCAPED_UNICODE), 'pending']);
+    return (int)db()->lastInsertId();
+}
+
+function mail_job(int $id): ?array
+{
+    mail_schema();
+    $st = db()->prepare('SELECT id, tool, status, result, error, created_at, finished_at FROM mail_jobs WHERE id = ?');
+    $st->execute([$id]);
+    $row = $st->fetch();
+    if (!$row) {
+        return null;
+    }
+    $row['result'] = $row['result'] !== null ? json_decode((string)$row['result'], true) : null;
+    return $row;
+}
+
+function mail_health(): array
+{
+    mail_schema();
+    $row = db()->query('SELECT at, thunderbird_online FROM worker_heartbeat WHERE id = 1')->fetch();
+    if (!$row) {
+        return ['worker' => false, 'thunderbird' => false, 'at' => null];
+    }
+    return [
+        'worker' => (time() - (int)$row['at']) < MAIL_WORKER_STALE,
+        'thunderbird' => (bool)$row['thunderbird_online'] && (time() - (int)$row['at']) < MAIL_WORKER_STALE,
+        'at' => (int)$row['at'],
+    ];
+}

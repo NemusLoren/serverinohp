@@ -1,0 +1,19 @@
+# Servizio UTENTE (non di sistema): gira come leandro, dentro la sessione grafica,
+# perché mcp-for-thunderbird usa il profilo e il token di leandro.
+# Installazione come leandro, senza sudo: copiare in ~/.config/systemd/user/, poi
+#   systemctl --user daemon-reload && systemctl --user enable --now serverino-mail-worker
+
+[Unit]
+Description=Serverino - worker posta (Thunderbird via MCP)
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/php /var/www/home/workers/mail/worker.php
+EnvironmentFile=/etc/home-dashboard/env
+UMask=0002
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
