@@ -99,7 +99,7 @@ require __DIR__ . '/partials/page_top.php';
     <input type="hidden" name="region" value="<?= h($viewRegion) ?>">
     <select class="select" name="model" <?= $models ? '' : 'disabled' ?>>
       <?php foreach ($models as $m): ?>
-        <option value="<?= h($m['id']) ?>"><?= h($m['name']) ?></option>
+        <option value="<?= h($m['id']) ?>"<?= $m['id'] === $model && $viewRegion === $region ? ' selected' : '' ?>><?= h($m['name']) ?></option>
       <?php endforeach; ?>
     </select>
     <input class="input" name="prompt" maxlength="200" value="Rispondi solo con la parola OK." required>

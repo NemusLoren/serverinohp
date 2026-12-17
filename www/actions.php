@@ -138,7 +138,11 @@ if ($action === 'bedrock_test') {
     $prompt = trim((string)($_POST['prompt'] ?? ''));
     try {
         $r = bedrock_converse($region, $model, mb_substr($prompt, 0, 200));
-        $_SESSION['flash'] = ['ok' => true, 'msg' => 'Risposta: “' . $r['text'] . '” (' . $r['ms'] . ' ms, ' . $region . ')'];
+        if ($r['text'] === '') {
+            $_SESSION['flash'] = ['ok' => false, 'msg' => 'Risposta vuota dal modello ' . $model . ' (motivo: ' . ($r['stop'] ?: 'sconosciuto') . ', token in uscita: ' . $r['out_tokens'] . '). Prova un altro modello.'];
+        } else {
+            $_SESSION['flash'] = ['ok' => true, 'msg' => 'Risposta: “' . $r['text'] . '” (' . $r['ms'] . ' ms, ' . $region . ', ' . $model . ')'];
+        }
     } catch (Throwable $e) {
         $_SESSION['flash'] = ['ok' => false, 'msg' => 'Test fallito: ' . $e->getMessage()];
     }

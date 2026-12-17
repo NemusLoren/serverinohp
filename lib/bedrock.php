@@ -109,5 +109,10 @@ function bedrock_converse(string $region, string $modelId, string $prompt): arra
     foreach ($r['output']['message']['content'] ?? [] as $part) {
         $text .= $part['text'] ?? '';
     }
-    return ['text' => trim($text), 'ms' => (int)round((microtime(true) - $t0) * 1000)];
+    return [
+        'text' => trim($text),
+        'ms' => (int)round((microtime(true) - $t0) * 1000),
+        'stop' => (string)($r['stopReason'] ?? ''),
+        'out_tokens' => (int)($r['usage']['outputTokens'] ?? 0),
+    ];
 }
