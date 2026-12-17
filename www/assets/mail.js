@@ -239,8 +239,32 @@
             <button id="mtAdd" class="btn btn-primary" type="button">Aggiungi a Todo</button>
           </div>
           <p id="mtMsg" class="read-note" role="status"></p>
-        </section>`;
+        </section>
+        <div class="mail-danger">
+          <button id="mtTrash" class="btn btn-secondary btn-sm" type="button">Sposta nel Cestino</button>
+          <span class="read-note">Con conferma. Si recupera dal Cestino.</span>
+        </div>`;
       $('mailBack').addEventListener('click', () => $('mail').classList.remove('show-read'));
+      $('mtTrash').addEventListener('click', async () => {
+        const subj = h.subject || '(senza oggetto)';
+        const from = meta.from?.name || meta.from?.address || h.from || '';
+        if (!confirm(`Spostare nel Cestino questa mail?\n\nDa: ${from}\nOggetto: ${subj}\n\nPuoi recuperarla dal Cestino.`)) return;
+        const btn = $('mtTrash');
+        btn.disabled = true;
+        btn.textContent = 'Sposto…';
+        try {
+          await run('mail_trash', { account: 'account1', ids: [id], confirmed: true });
+          state.list = state.list.filter((x) => x.id !== id);
+          state.activeId = null;
+          renderList();
+          $('mailCount').textContent = 'Mail spostata nel Cestino';
+          $('mailRead').innerHTML = '<p class="empty">Mail spostata nel Cestino.</p>';
+        } catch (e) {
+          btn.disabled = false;
+          btn.textContent = 'Sposta nel Cestino';
+          $('mtMsg').textContent = e.message;
+        }
+      });
       $('mtAdd').addEventListener('click', () => {
         try {
           const r = addTaskFromMail({ ...meta, id, subject: h.subject || meta.subject, from: meta.from, date: h.date || meta.date }, $('mtPrio').value, $('mtDue').value);

@@ -7,7 +7,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 
 // thunderbird_open non è un tool MCP: il worker apre Thunderbird nella sessione grafica di leandro.
-const MAIL_TOOLS = ['mail_accounts', 'mail_folders', 'mail_search', 'mail_read', 'thunderbird_open'];
+// mail_trash sposta nel Cestino (non cancella per sempre) e richiede conferma esplicita dalla pagina.
+const MAIL_TOOLS = ['mail_accounts', 'mail_folders', 'mail_search', 'mail_read', 'thunderbird_open', 'mail_trash'];
 const MAIL_WORKER_STALE = 30; // secondi senza heartbeat = worker non attivo
 
 function mail_schema(): void
@@ -56,6 +57,20 @@ function mail_validate(string $tool, array $a): array
             if ($text !== '') {
                 $out['text'] = mb_substr($text, 0, 200);
             }
+            break;
+        case 'mail_trash':
+            $ids = $a['ids'] ?? [];
+            if (!is_array($ids) || count($ids) < 1 || count($ids) > 1) {
+                throw new InvalidArgumentException('Si può spostare una mail alla volta.');
+            }
+            if (($a['confirmed'] ?? false) !== true) {
+                throw new InvalidArgumentException('Serve la conferma per spostare nel Cestino.');
+            }
+            $id = (string)$ids[0];
+            if ($id === '' || strlen($id) > 200) {
+                throw new InvalidArgumentException('Messaggio non valido.');
+            }
+            $out['ids'] = [$id];
             break;
         case 'mail_read':
             $id = (string)($a['id'] ?? '');
