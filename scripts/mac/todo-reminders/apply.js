@@ -20,7 +20,7 @@ function dueToDate(iso) {
   return new Date(y, m - 1, d, 9, 0, 0); // promemoria alle 9:00 del giorno di scadenza
 }
 
-function run(argv) {
+function run(argv) {  // risultato: JSON con la mappa aggiornata e il riepilogo (stdout)
   const planPath = argv[0];
   const mapPath = argv[1];
   const dry = argv.indexOf("--dry") !== -1;
@@ -37,15 +37,14 @@ function run(argv) {
   const log = [];
   let created = 0, updated = 0, removed = 0;
 
+  // Una sola lettura dei promemoria della lista: molto più rapida che cercare per ID uno alla volta.
+  const existingIds = {};
+  if (list) {
+    const ids = list.reminders.id();
+    for (let i = 0; i < ids.length; i++) existingIds[ids[i]] = true;
+  }
   function findReminder(id) {
-    if (!id) return null;
-    try {
-      const r = rem.reminders.byId(id);
-      r.name(); // lancia errore se non esiste
-      return r;
-    } catch (e) {
-      return null;
-    }
+    return id && existingIds.hasOwnProperty(id) ? rem.reminders.byId(id) : null;
   }
 
   for (const it of plan.items) {
@@ -86,6 +85,5 @@ function run(argv) {
   if (dry) {
     return log.join("\n") + `\n(dry-run) creare ${created}, aggiornare ${updated}, rimuovere ${removed}`;
   }
-  writeText(mapPath, JSON.stringify(mapping, null, 1));
-  return `creati ${created}, aggiornati ${updated}, rimossi ${removed}`;
+  return JSON.stringify({ map: mapping, summary: `creati ${created}, aggiornati ${updated}, rimossi ${removed}` });
 }
