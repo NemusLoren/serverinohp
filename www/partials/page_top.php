@@ -35,5 +35,5 @@ require __DIR__ . '/icons.php';
 </header>
 
 <div class="hs-page">
-  <h1 class="hs-title"><?= h($title) ?></h1>
+  <?php if ($title !== ''): ?><h1 class="hs-title"><?= h($title) ?></h1><?php endif; ?>
   <main class="hs-main">

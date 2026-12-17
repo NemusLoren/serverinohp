@@ -5,7 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/../lib/web.php';
 require_login();
 
-$title = 'Todo';
+$title = ''; // il titolo è già nel menu in alto
 $active = 'todo';
 
 include __DIR__ . '/partials/head_top.html';

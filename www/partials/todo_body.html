@@ -33,13 +33,6 @@
     <!-- SIDEBAR SINISTRA: OROLOGIO, LISTE ATTIVE, GESTIONE TAG & ARCHIVIO -->
     <aside class="sidebar" id="sidebar" aria-label="Navigazione Todo List">
       <div class="brand-header">
-        <div class="brand">
-          <div class="brand-logo" aria-hidden="true">✓</div>
-          <div>
-            <h1 class="brand-title">Todo Hub</h1>
-            <p class="brand-sub">100% Locale • Chrome Home</p>
-          </div>
-        </div>
         <button class="icon-btn" id="themeToggleBtn" title="Cambia tema Chiaro / Scuro" aria-label="Cambia tema">
           <span id="themeIcon" style="display:grid"><svg class="ic" aria-hidden="true"><use href="#i-moon"></use></svg></span>
         </button>
@@ -84,18 +77,14 @@
               <span class="save-dot" aria-hidden="true"></span>
               <span id="localSaveLabel">Salvato automaticamente in locale</span>
             </div>
-            <div class="save-meta" id="fileSyncMeta">File disco: non collegato (usa "Salva su File" per sincronizzare un .json)</div>
+            <div class="save-meta" id="fileSyncMeta" hidden>File disco: non collegato (usa "Salva su File" per sincronizzare un .json)</div>
           </div>
         </div>
 
         <div class="topbar-actions">
-          <button class="btn btn-secondary btn-sm" id="saveFileBtn" title="Salva su file JSON nella tua cartella"><svg class="ic" aria-hidden="true"><use href="#i-save"></use></svg> <span class="btn-label-optional">Salva su file</span></button>
-          <button class="btn btn-ghost btn-sm" id="openFileBtn" title="Carica un file JSON dal disco"><svg class="ic" aria-hidden="true"><use href="#i-folder"></use></svg> <span class="btn-label-optional">Apri file</span></button>
           <details class="menu">
             <summary class="icon-btn" title="Altre azioni" aria-label="Altre azioni"><svg class="ic" aria-hidden="true"><use href="#i-more"></use></svg></summary>
             <div class="menu-panel">
-              <button class="menu-item" id="exportJsonBtn" title="Scarica copia JSON"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg> Esporta copia JSON</button>
-              <button class="menu-item" id="importJsonBtn" title="Importa file JSON"><svg class="ic" aria-hidden="true"><use href="#i-upload"></use></svg> Importa JSON</button>
               <button class="menu-item" id="batchImportBtn" title="Incolla un elenco e aggiungi più task in una volta"><svg class="ic" aria-hidden="true"><use href="#i-upload"></use></svg> Importa elenco (incolla)</button>
               <button class="menu-item" id="exportIcsBtn" title="Scadenze e promemoria in un file calendario"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg> Esporta per calendario (.ics)</button>
               <button class="menu-item" id="emailSettingsBtn" title="Mittente, destinatario e token Postmark per inviare email"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg> Email (Postmark)</button>
@@ -104,7 +93,6 @@
               <button class="menu-item" id="clearExtCalBtn" title="Rimuove i calendari esterni importati"><svg class="ic" aria-hidden="true"><use href="#i-settings"></use></svg> Rimuovi calendari esterni</button>
               <button class="menu-item" id="enableNotifBtn" title="Avvisi di sistema per i promemoria"><svg class="ic" aria-hidden="true"><use href="#i-notes"></use></svg> Attiva notifiche promemoria</button>
               <div class="menu-sep"></div>
-              <button class="menu-item" id="resetDemoBtn" title="Ripristina o svuota dati"><svg class="ic" aria-hidden="true"><use href="#i-settings"></use></svg> Gestione dati</button>
             </div>
           </details>
         </div>

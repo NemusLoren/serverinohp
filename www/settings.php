@@ -88,6 +88,59 @@ require __DIR__ . '/partials/page_top.php';
   <p class="muted" style="margin:0">Salvato ora: <strong><?= h($region) ?></strong><?= $model ? ' · ' . h($model) : '' ?></p>
 </section>
 
+<!-- Todo: dati salvati nel browser (copia, ripristino, cancellazione) -->
+<section class="widget" id="todo-dati">
+  <div class="widget-head">
+    <h2 class="widget-title">Todo · dati</h2>
+  </div>
+  <p class="muted" style="margin:0">I task sono salvati nel browser di questo dispositivo. Da qui puoi scaricarne una copia, ripristinarla o cancellarli.</p>
+  <div class="inline-form">
+    <button type="button" class="btn btn-secondary" id="todoExport">Scarica copia JSON</button>
+    <label class="btn btn-secondary" style="cursor:pointer">Importa JSON<input type="file" id="todoImport" accept="application/json,.json" hidden></label>
+    <button type="button" class="btn btn-secondary" id="todoWipe" style="color:var(--danger)">Cancella tutti i dati Todo</button>
+  </div>
+  <p class="muted" id="todoMsg" style="margin:0"></p>
+</section>
+<script>
+(function () {
+  const KEY = 'chrome_todo_hub_v1';
+  const msg = document.getElementById('todoMsg');
+  const say = (t) => { msg.textContent = t; };
+  document.getElementById('todoExport').addEventListener('click', () => {
+    const raw = localStorage.getItem(KEY) || '{}';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+    a.download = 'todo-hub-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    say('Copia scaricata.');
+  });
+  document.getElementById('todoImport').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        if (!data || typeof data !== 'object') throw new Error('formato');
+        if (!confirm('Sostituire i task attuali con quelli del file?')) return;
+        localStorage.setItem(KEY, JSON.stringify(data));
+        say('Dati importati. Apri Todo per vederli.');
+      } catch (err) {
+        say('File non valido: serve una copia JSON esportata da Todo.');
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(f);
+  });
+  document.getElementById('todoWipe').addEventListener('click', () => {
+    if (!confirm('Cancellare tutti i task e le liste di Todo su questo browser? Non si può annullare, a meno di una copia JSON.')) return;
+    localStorage.removeItem(KEY);
+    say('Dati Todo cancellati.');
+  });
+})();
+</script>
+
 <!-- WhatsApp: stato del collegamento e QR -->
 <section class="widget" id="whatsapp">
   <div class="widget-head">

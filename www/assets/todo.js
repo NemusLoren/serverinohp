@@ -2004,13 +2004,12 @@
       });
 
       // File JSON / Backup / Calendario
-      document.getElementById("saveFileBtn").addEventListener("click", saveToDiskFile);
-      document.getElementById("openFileBtn").addEventListener("click", openFromDiskFile);
-      document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      // Salvataggio, apertura, copia e cancellazione dati ora sono in Impostazioni: qui i pulsanti non ci sono più.
+      document.getElementById("exportJsonBtn")?.addEventListener("click", () => {
         const stamp = new Date().toISOString().slice(0, 10);
         downloadJsonFile(`todo-hub-backup-${stamp}.json`);
       });
-      document.getElementById("importJsonBtn").addEventListener("click", () => {
+      document.getElementById("importJsonBtn")?.addEventListener("click", () => {
         document.getElementById("fallbackFileInput").value = "";
         document.getElementById("fallbackFileInput").click();
       });
@@ -2028,7 +2027,7 @@
         reader.readAsText(file);
       });
 
-      document.getElementById("resetDemoBtn").addEventListener("click", openDataSettingsModal);
+      document.getElementById("resetDemoBtn")?.addEventListener("click", openDataSettingsModal);
 
       // Chiusura modale
       document.getElementById("closeModalBtn").addEventListener("click", closeModal);
