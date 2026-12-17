@@ -31,6 +31,32 @@ body { font-family: var(--font-sans); }
 
 .hs-title { letter-spacing: -0.01em; }
 
+/* Form: etichette leggibili, campi ben visibili, bottoni con colore pieno. */
+.form-stack { gap: 18px; padding: 22px; }
+.form-stack label {
+  font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.form-stack .input, .form-stack .select, .form-stack .textarea {
+  font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--text-primary);
+  background: var(--bg-surface-2);
+}
+.inline-form { align-items: end; }
+.btn-primary { background: var(--accent); color: #fff; border-color: transparent; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-secondary { background: var(--bg-surface); color: var(--text-primary); border-color: var(--border-strong); }
+.btn-ghost { color: var(--text-secondary); }
+.msg-table td { vertical-align: middle; }
+
+/* Versione installata, in basso a destra su ogni pagina. */
+.hs-foot {
+  position: fixed; right: 14px; bottom: 10px; z-index: 40;
+  font-size: 11px; color: var(--text-muted);
+  background: var(--bg-surface); border: 1px solid var(--border-strong);
+  border-radius: 999px; padding: 4px 10px;
+}
+.hs-foot code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-secondary); }
+
 .btn { min-height: 40px; }
 .btn-sm { min-height: 32px; }
 .input, .select, .textarea { min-height: 40px; }
