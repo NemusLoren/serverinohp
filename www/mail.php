@@ -20,6 +20,7 @@ require __DIR__ . '/partials/head.php';
   <aside class="mail-side" aria-label="Cartelle">
     <div class="mail-health" id="mailHealth"><span class="dot"></span> <span>controllo…</span></div>
     <button class="btn btn-secondary btn-sm" id="mailOpenTb" type="button" hidden>Apri Thunderbird</button>
+    <button class="btn btn-secondary btn-sm" id="mailReplyQueue" type="button">Da rispondere</button>
     <div class="mail-side-title">Cartelle</div>
     <nav id="mailFolders" class="mail-folders"></nav>
   </aside>

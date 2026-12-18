@@ -101,6 +101,11 @@ function nl_handle(string $userText): string
         return "Non ho capito. Prova così: «manda a Marco domani alle 9: ciao» oppure «ogni mercoledì alle 18 a Laura: riunione».";
     }
     $azione = (string)($p['azione'] ?? 'nessuna');
+    // Il modello a volte classifica male un invio con orario: se c'è un verbo d'invio e un orario, è un comando.
+    if ($azione === 'nessuna' && preg_match('/\b(invia|manda|scrivi|programma|ricorda)\b|messaggio/iu', $userText) && nl_time_from_text($userText) !== null) {
+        $azione = 'programma';
+        $p['azione'] = 'programma';
+    }
     if ($azione === 'nessuna') {
         // Non è un comando: domanda semplice, risposta del modello locale.
         $answer = llm_local_answer($userText);

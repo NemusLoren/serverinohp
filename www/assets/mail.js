@@ -80,7 +80,8 @@
           <span>${esc(f.name)}</span><span class="count">${f.unread ? f.unread : ''}</span>
         </button>`).join('');
       $('mailFolders').querySelectorAll('.mail-folder').forEach((b) => b.addEventListener('click', () => {
-        state.folder = b.dataset.path; state.query = ''; $('mailQuery').value = '';
+        state.folder = b.dataset.path; state.query = ''; $('mailQuery').value = ''; state.view = 'folder';
+        $('mailReplyQueue').classList.remove('is-active');
         loadList();
         loadFolders();
       }));
@@ -154,6 +155,31 @@
       if (btn) btn.disabled = false;
       $('mailCount').textContent = 'Non spostata: ' + e.message;
     }
+  }
+
+  // Apre in Thunderbird una risposta con il testo dato: la rivedi tu e la invii tu.
+  async function openReply(id, body, msgEl) {
+    const text = (body || '').trim();
+    if (!text) { msgEl.textContent = 'Scrivi prima il testo della risposta.'; return; }
+    msgEl.textContent = 'Apro la risposta in Thunderbird…';
+    try {
+      await run('reply_open', { account: 'account1', id, body: text }, 60000);
+      msgEl.textContent = 'Risposta aperta in Thunderbird: rivedi e invia tu.';
+    } catch (e) { msgEl.textContent = e.message; }
+  }
+
+  // Mail ricevute senza risposta da più di 2 giorni (solo intestazioni).
+  async function loadReplyQueue() {
+    state.view = 'reply';
+    document.querySelectorAll('.mail-folder').forEach((b) => b.classList.remove('is-active'));
+    $('mailReplyQueue').classList.add('is-active');
+    $('mailCount').textContent = 'Controllo le risposte in sospeso…';
+    try {
+      const r = await run('reply_queue', { account: 'account1', days: 14 }, 120000);
+      state.list = r.candidates || [];
+      renderList();
+      $('mailCount').textContent = `${state.list.length} da rispondere · ${r.answered || 0} già risposte`;
+    } catch (e) { $('mailCount').textContent = e.message; }
   }
 
   // Priorità salvate sul server: si caricano all'apertura e si riusano senza ricalcolare.
@@ -342,6 +368,17 @@
         <div class="read-toolbar">
           <button class="btn btn-ghost btn-sm mail-back" type="button" id="mailBack">← Elenco</button>
           <button class="btn btn-secondary btn-sm mail-trash-btn" type="button" id="mtTrash"><svg class="ic" aria-hidden="true"><use href="#ic-trash"></use></svg> Cestino</button>
+          <button class="btn btn-secondary btn-sm" type="button" id="mtDraft">Bozza di risposta</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="mtQ1">Ricevuto, ti rispondo entro domani</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="mtQ2">Confermo, grazie</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="mtQ3">Ci sentiamo la prossima settimana</button>
+        </div>
+        <div id="mtDraftBox" class="reply-draft" hidden>
+          <textarea id="mtDraftText" class="textarea" rows="6" aria-label="Bozza di risposta"></textarea>
+          <div class="reply-draft-actions">
+            <button class="btn btn-primary btn-sm" type="button" id="mtOpenDraft">Apri risposta in Thunderbird</button>
+            <span class="read-note" id="mtDraftMsg" role="status"></span>
+          </div>
         </div>
         <h2 class="read-subject">${esc(h.subject || '(senza oggetto)')}</h2>
         <div class="read-meta">
@@ -372,6 +409,21 @@
         `;
       $('mailBack').addEventListener('click', () => $('mail').classList.remove('show-read'));
       $('mtTrash').addEventListener('click', () => trashMail(id));
+      // Bozza: il modello locale scrive, tu rivedi. Nulla viene inviato da qui.
+      $('mtDraft').addEventListener('click', async () => {
+        $('mtDraftBox').hidden = false;
+        $('mtDraftText').value = '';
+        $('mtDraftMsg').textContent = 'Preparo la bozza…';
+        try {
+          const r = await run('reply_draft', { account: 'account1', id }, 120000);
+          $('mtDraftText').value = r.draft || '';
+          $('mtDraftMsg').textContent = 'Rivedi e modifica la bozza, poi aprila in Thunderbird.';
+        } catch (e) { $('mtDraftMsg').textContent = e.message; }
+      });
+      $('mtOpenDraft').addEventListener('click', () => openReply(id, $('mtDraftText').value, $('mtDraftMsg')));
+      [['mtQ1', 'Ricevuto, ti rispondo entro domani.'], ['mtQ2', 'Confermo, grazie.'], ['mtQ3', 'Ci sentiamo la prossima settimana.']].forEach(([btnId, text]) => {
+        $(btnId).addEventListener('click', () => openReply(id, text, $('mtDraftMsg')));
+      });
       $('mtAdd').addEventListener('click', () => {
         try {
           const r = addTaskFromMail({ ...meta, id, subject: h.subject || meta.subject, from: meta.from, date: h.date || meta.date }, $('mtPrio').value, $('mtDue').value);
@@ -392,6 +444,7 @@
   });
   $('mailRefresh').addEventListener('click', () => { loadList(); loadHealth(); });
   $('mailAi').addEventListener('click', rankWithAi);
+  $('mailReplyQueue').addEventListener('click', loadReplyQueue);
   $('mailPlan').addEventListener('click', async () => {
     try {
       const r = await makeDailyPlan();

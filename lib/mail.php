@@ -8,7 +8,7 @@ require_once __DIR__ . '/db.php';
 
 // thunderbird_open non è un tool MCP: il worker apre Thunderbird nella sessione grafica di leandro.
 // mail_trash sposta nel Cestino (non cancella per sempre) e richiede conferma esplicita dalla pagina.
-const MAIL_TOOLS = ['mail_accounts', 'mail_folders', 'mail_search', 'mail_read', 'thunderbird_open', 'mail_trash'];
+const MAIL_TOOLS = ['mail_accounts', 'mail_folders', 'mail_search', 'mail_read', 'thunderbird_open', 'mail_trash', 'reply_queue', 'reply_draft', 'reply_open'];
 const MAIL_WORKER_STALE = 30; // secondi senza heartbeat = worker non attivo
 
 function mail_schema(): void
@@ -73,6 +73,24 @@ function mail_validate(string $tool, array $a): array
             $out['ids'] = [$id];
             // La conferma resta nella coda, così il worker la ricontrolla; non va passata a Thunderbird.
             $out['confirmed'] = true;
+            break;
+        case 'reply_queue':
+            $out['days'] = max(3, min(30, (int)($a['days'] ?? 14)));
+            break;
+        case 'reply_draft':
+        case 'reply_open':
+            $id = (string)($a['id'] ?? '');
+            if ($id === '' || strlen($id) > 200) {
+                throw new InvalidArgumentException('Messaggio non valido.');
+            }
+            $out['id'] = $id;
+            if ($tool === 'reply_open') {
+                $body = trim((string)($a['body'] ?? ''));
+                if ($body === '' || mb_strlen($body) > 4000) {
+                    throw new InvalidArgumentException('Testo della risposta non valido.');
+                }
+                $out['body'] = $body;
+            }
             break;
         case 'mail_read':
             $id = (string)($a['id'] ?? '');

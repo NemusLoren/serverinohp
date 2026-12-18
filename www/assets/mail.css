@@ -95,3 +95,7 @@
   .mail-read { padding: 16px; }
   .mail-page .hs-page { padding: 0; }
 }
+
+/* Bozza di risposta e risposte rapide */
+.reply-draft { margin: 12px 0; display: grid; gap: 8px; }
+.reply-draft-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

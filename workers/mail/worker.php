@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../lib/mail.php';
 require_once __DIR__ . '/../../lib/mcp.php';
 require_once __DIR__ . '/../../lib/followup.php';
 require_once __DIR__ . '/../../lib/todo_sync.php';
+require_once __DIR__ . '/../../lib/reply_assist.php';
 
 // Una sola istanza alla volta.
 $lockDir = getenv('XDG_RUNTIME_DIR') ?: sys_get_temp_dir();
@@ -115,6 +116,15 @@ while (true) {
         if ((string)$job['tool'] === 'thunderbird_open') {
             $result = thunderbird_open();
             $thunderbirdOnline = (bool)$result['online'];
+        } elseif ((string)$job['tool'] === 'reply_queue') {
+            $result = reply_queue_run((int)$args['days']);
+            $thunderbirdOnline = true;
+        } elseif ((string)$job['tool'] === 'reply_draft') {
+            $result = reply_draft_run((string)$args['id']);
+            $thunderbirdOnline = true;
+        } elseif ((string)$job['tool'] === 'reply_open') {
+            $result = reply_open_run((string)$args['id'], (string)$args['body']);
+            $thunderbirdOnline = true;
         } else {
             unset($args['confirmed']); // campo interno: Thunderbird non lo conosce
             $result = mcp_call((string)$job['tool'], $args);
