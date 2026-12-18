@@ -9,6 +9,7 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/bedrock.php';
 require_once __DIR__ . '/recurring.php';
 require_once __DIR__ . '/llm_local.php';
+require_once __DIR__ . '/favorites.php';
 
 const NL_PENDING_TTL = 600;
 
@@ -50,12 +51,13 @@ function nl_resolve_recipient(PDO $pdo, string $query, string $channelHint): arr
         $addr = $channel === 'whatsapp' && !str_contains($q, '@') ? preg_replace('/\D/', '', $q) . '@s.whatsapp.net' : $q;
         return ['channel' => $channel, 'chat_id' => $addr, 'name' => $q];
     }
-    $st = $pdo->prepare('SELECT name, channel, address FROM contacts WHERE LOWER(name) = LOWER(?)');
-    $st->execute([$q]);
+    // Prima il nome o il nickname esatto, poi una corrispondenza parziale. I preferiti hanno la precedenza.
+    $st = $pdo->prepare('SELECT name, channel, address FROM contacts WHERE LOWER(name) = LOWER(?) OR (nickname <> \'\' AND LOWER(nickname) = LOWER(?)) ORDER BY favorite DESC');
+    $st->execute([$q, $q]);
     $rows = $st->fetchAll();
     if (!$rows) {
-        $st = $pdo->prepare('SELECT name, channel, address FROM contacts WHERE LOWER(name) LIKE LOWER(?)');
-        $st->execute(['%' . $q . '%']);
+        $st = $pdo->prepare('SELECT name, channel, address FROM contacts WHERE LOWER(name) LIKE LOWER(?) OR LOWER(nickname) LIKE LOWER(?) ORDER BY favorite DESC');
+        $st->execute(['%' . $q . '%', '%' . $q . '%']);
         $rows = $st->fetchAll();
     }
     if (count($rows) === 1) {

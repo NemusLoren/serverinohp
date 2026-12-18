@@ -7,6 +7,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../lib/db.php';
 require_once __DIR__ . '/../../lib/recurring.php';
 require_once __DIR__ . '/../../lib/schedule_nl.php';
+require_once __DIR__ . '/../../lib/favorites.php';
 
 // Solo la tua chat può programmare messaggi dal bot (TELEGRAM_OWNER_CHAT_ID in /etc/home-dashboard/env).
 $ownerChat = (string)(env_get('TELEGRAM_OWNER_CHAT_ID', '') ?? '');
@@ -83,9 +84,13 @@ while (true) {
                     $said = trim((string)$m['text']);
                     $norm = mb_strtolower($said);
                     try {
-                        $reply = in_array($norm, ['sì', 'si', 'sí', 'ok', 'conferma', 'no', 'annulla', 'annullo'], true)
-                            ? nl_confirm($norm)
-                            : null;
+                        // Prima i comandi dei preferiti, poi conferma, poi linguaggio naturale.
+                        $reply = fav_handle_command($said);
+                        if ($reply === null) {
+                            $reply = in_array($norm, ['sì', 'si', 'sí', 'ok', 'conferma', 'no', 'annulla', 'annullo'], true)
+                                ? nl_confirm($norm)
+                                : null;
+                        }
                         $reply ??= nl_handle($said);
                     } catch (Throwable $e) {
                         $reply = 'Errore: ' . $e->getMessage();

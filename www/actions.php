@@ -130,6 +130,17 @@ if ($action === 'contact_add') {
     go($fromChat ? $back : 'contacts.php?ok=1');
 }
 
+if ($action === 'contact_favorite' || $action === 'contact_nickname') {
+    $id = (int)($_POST['id'] ?? 0);
+    if ($action === 'contact_favorite') {
+        $pdo->prepare('UPDATE contacts SET favorite = 1 - favorite WHERE id = ?')->execute([$id]);
+    } else {
+        $nick = mb_substr(trim((string)($_POST['nickname'] ?? '')), 0, 60);
+        $pdo->prepare('UPDATE contacts SET nickname = ? WHERE id = ?')->execute([$nick, $id]);
+    }
+    go('contacts.php');
+}
+
 if ($action === 'contact_delete') {
     $st = $pdo->prepare('DELETE FROM contacts WHERE id = ?');
     $st->execute([(int)($_POST['id'] ?? 0)]);

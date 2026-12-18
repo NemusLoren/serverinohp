@@ -56,6 +56,14 @@ function db(): PDO
             UNIQUE (channel, address)
         );
         SQL);
+    // Preferiti e soprannomi nella rubrica (colonne aggiunte dopo: sicuro anche su database esistenti).
+    $cols = array_column($pdo->query('PRAGMA table_info(contacts)')->fetchAll(), 'name');
+    if (!in_array('favorite', $cols, true)) {
+        $pdo->exec('ALTER TABLE contacts ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!in_array('nickname', $cols, true)) {
+        $pdo->exec("ALTER TABLE contacts ADD COLUMN nickname TEXT NOT NULL DEFAULT ''");
+    }
     return $pdo;
 }
 

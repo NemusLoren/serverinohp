@@ -67,3 +67,13 @@
   .chat.no-conv .chat-list { display: block; }
   .bubble { max-width: 85%; }
 }
+
+/* Calendario per l'invio programmato */
+.sched { position: relative; display: flex; align-items: center; }
+.sched-box { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 20; background: var(--surface, #fff); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12); min-width: 280px; display: grid; gap: 10px; }
+.sched-box[hidden] { display: none; }
+.sched-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--border-subtle); background: var(--surface-2, #f5f5f7); border-radius: 999px; padding: 4px 10px; font-size: 0.85rem; cursor: pointer; }
+.chip:hover { border-color: var(--text-muted); }
+.sched-fields { display: grid; grid-template-columns: 1fr 110px; gap: 8px; align-items: center; }
+.sched-fields #schedClear { grid-column: 1 / -1; justify-self: start; }

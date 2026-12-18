@@ -168,12 +168,65 @@ require __DIR__ . '/partials/page_top.php';
       </div>
       <div class="compose-row">
         <textarea id="msg-text" class="textarea" name="text" rows="1" maxlength="4000" required placeholder="Scrivi un messaggio"></textarea>
-        <input type="datetime-local" name="send_at" class="input" title="Programma l'invio (lascia vuoto per inviare ora)" style="max-width:220px" onchange="document.getElementById('msg-send').textContent = this.value ? 'Programma' : 'Invia'">
+        <div class="sched" id="msgSched">
+          <button class="btn btn-ghost btn-sm" type="button" id="schedToggle" title="Programma l'invio">🗓 Programma</button>
+          <div class="sched-box" id="schedBox" hidden>
+            <div class="sched-chips">
+              <button type="button" class="chip" data-when="tomorrow" data-time="09:00">Domani 9:00</button>
+              <button type="button" class="chip" data-when="tomorrow" data-time="18:00">Domani 18:00</button>
+              <button type="button" class="chip" data-when="dayafter" data-time="09:00">Dopodomani 9:00</button>
+              <button type="button" class="chip" data-when="monday" data-time="09:00">Lunedì 9:00</button>
+            </div>
+            <div class="sched-fields">
+              <input type="date" id="schedDate" class="input" aria-label="Data d'invio">
+              <input type="time" id="schedTime" class="input" value="09:00" aria-label="Ora d'invio">
+              <button type="button" class="btn btn-ghost btn-sm" id="schedClear">Annulla programmazione</button>
+            </div>
+          </div>
+          <input type="hidden" name="send_at" id="msgWhen" value="">
+        </div>
         <button class="btn btn-primary" type="submit" id="msg-send">Invia</button>
       </div>
     </form>
     <script>
       (function () {
+        // Calendario per l'invio programmato: data, ora e scorciatoie.
+        const pad = (n) => String(n).padStart(2, '0');
+        const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const sched = {
+          toggle: document.getElementById('schedToggle'),
+          box: document.getElementById('schedBox'),
+          date: document.getElementById('schedDate'),
+          time: document.getElementById('schedTime'),
+          when: document.getElementById('msgWhen'),
+          send: document.getElementById('msg-send'),
+        };
+        const today = new Date();
+        sched.date.min = iso(today);
+        function refreshSched() {
+          sched.when.value = sched.date.value ? sched.date.value + 'T' + (sched.time.value || '09:00') : '';
+          sched.send.textContent = sched.when.value ? 'Programma' : 'Invia';
+          sched.toggle.textContent = sched.when.value ? '🗓 ' + sched.date.value.split('-').reverse().join('/') + ' ' + sched.time.value : '🗓 Programma';
+        }
+        function setDay(offset, time) {
+          const d = new Date(today);
+          d.setDate(d.getDate() + offset);
+          sched.date.value = iso(d);
+          sched.time.value = time;
+          refreshSched();
+        }
+        sched.toggle.addEventListener('click', () => { sched.box.hidden = !sched.box.hidden; });
+        sched.date.addEventListener('change', refreshSched);
+        sched.time.addEventListener('change', refreshSched);
+        document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
+          const w = c.dataset.when;
+          if (w === 'tomorrow') setDay(1, c.dataset.time);
+          else if (w === 'dayafter') setDay(2, c.dataset.time);
+          else { const d = new Date(today); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); sched.date.value = iso(d); sched.time.value = c.dataset.time; refreshSched(); }
+        }));
+        document.getElementById('schedClear').addEventListener('click', () => {
+          sched.date.value = ''; sched.time.value = '09:00'; refreshSched(); sched.box.hidden = true;
+        });
         const box = document.getElementById('msg-text');
         document.querySelectorAll('.emoji-btn').forEach((b) => {
           b.addEventListener('click', () => {

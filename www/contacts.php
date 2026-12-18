@@ -14,7 +14,7 @@ $pdo->exec("INSERT OR IGNORE INTO contacts (name, channel, address)
             SELECT COALESCE(MAX(sender), chat_id), channel, chat_id FROM messages
             WHERE direction = 'in' GROUP BY channel, chat_id");
 
-$contacts =$pdo->query('SELECT id, name, channel, address FROM contacts ORDER BY name COLLATE NOCASE')->fetchAll();
+$contacts = $pdo->query('SELECT id, name, nickname, favorite, channel, address FROM contacts ORDER BY favorite DESC, name COLLATE NOCASE')->fetchAll();
 
 // Chat che hanno già scritto e non sono ancora in rubrica.
 $recent = $pdo->query(
@@ -59,10 +59,27 @@ require __DIR__ . '/partials/page_top.php';
 
 <h3 class="section-title">Rubrica</h3>
 <table class="msg-table">
-  <tr><th>Nome</th><th>Canale</th><th>Indirizzo</th><th></th></tr>
+  <tr><th>Preferito</th><th>Nome</th><th>Nickname</th><th>Canale</th><th>Indirizzo</th><th></th></tr>
   <?php foreach ($contacts as $c): ?>
   <tr>
+    <td>
+      <form method="post" action="actions.php" style="display:inline">
+        <input type="hidden" name="action" value="contact_favorite">
+        <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+        <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
+        <button class="btn btn-ghost btn-sm" type="submit" title="Preferito"><?= (int)$c['favorite'] === 1 ? '★' : '☆' ?></button>
+      </form>
+    </td>
     <td><?= h($c['name']) ?></td>
+    <td>
+      <form method="post" action="actions.php" style="display:flex;gap:4px">
+        <input type="hidden" name="action" value="contact_nickname">
+        <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+        <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
+        <input class="input" name="nickname" maxlength="60" value="<?= h($c['nickname']) ?>" placeholder="es. Ste" style="max-width:140px">
+        <button class="btn btn-ghost btn-sm" type="submit">Salva</button>
+      </form>
+    </td>
     <td><span class="msg-tag"><?= h($c['channel']) ?></span></td>
     <td><?= h($c['address']) ?></td>
     <td>
@@ -76,7 +93,7 @@ require __DIR__ . '/partials/page_top.php';
     </td>
   </tr>
   <?php endforeach; ?>
-  <?php if (!$contacts): ?><tr><td colspan="4" class="muted">Nessun contatto ancora.</td></tr><?php endif; ?>
+  <?php if (!$contacts): ?><tr><td colspan="6" class="muted">Nessun contatto ancora.</td></tr><?php endif; ?>
 </table>
 
 <h3 class="section-title">Chat recenti senza contatto</h3>
