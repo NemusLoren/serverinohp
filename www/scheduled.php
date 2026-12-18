@@ -7,7 +7,7 @@ require_login();
 
 $title = 'Programmati';
 $active = 'scheduled';
-$rows = db()->query('SELECT id, channel, chat_id, text, send_at, status, error FROM outbox ORDER BY send_at DESC LIMIT 200')->fetchAll();
+$rows = db()->query('SELECT id, channel, chat_id, text, send_at, status, error FROM outbox ORDER BY (status = \'pending\') DESC, send_at DESC LIMIT 200')->fetchAll();
 require_once __DIR__ . '/../lib/recurring.php';
 recurring_schema();
 $recs = db()->query('SELECT * FROM recurring ORDER BY active DESC, next_run ASC')->fetchAll();
@@ -20,6 +20,30 @@ require __DIR__ . '/partials/page_top.php';
 <?php if (isset($_GET['ok'])): ?><p class="flash-ok">Messaggio messo in coda.</p><?php endif; ?>
 <?php if (isset($_GET['err'])): ?><p class="flash-err"><?= h($_GET['err']) ?></p><?php endif; ?>
 
+<h2>Messaggi programmati</h2>
+<table class="msg-table">
+  <tr><th>Invio previsto</th><th>Canale</th><th>Destinatario</th><th>Testo</th><th>Stato</th><th></th></tr>
+  <?php foreach ($rows as $r): ?>
+  <tr>
+    <td><?= h(date('d/m/Y H:i', (int)$r['send_at'])) ?></td>
+    <td><span class="msg-tag"><?= h($r['channel']) ?></span></td>
+    <td><?= h($r['chat_id']) ?></td>
+    <td><?= nl2br(h($r['text'])) ?></td>
+    <td><?= h($r['status']) ?><?= $r['error'] ? '<br><span class="flash-err">' . h($r['error']) . '</span>' : '' ?></td>
+    <td>
+      <?php if ($r['status'] === 'pending'): ?>
+      <form method="post" action="actions.php">
+        <input type="hidden" name="action" value="cancel">
+        <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+        <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+        <button class="btn btn-ghost btn-sm" type="submit">Annulla</button>
+      </form>
+      <?php endif; ?>
+    </td>
+  </tr>
+  <?php endforeach; ?>
+  <?php if (!$rows): ?><tr><td colspan="6" class="muted">Nessun messaggio programmato.</td></tr><?php endif; ?>
+</table>
 <h2>Messaggi ricorrenti</h2>
 <form method="post" action="actions.php" class="form-stack" style="margin-bottom:24px">
   <input type="hidden" name="action" value="recurring_add">
@@ -101,29 +125,4 @@ require __DIR__ . '/partials/page_top.php';
   <?php endforeach; ?>
 </table>
 <?php endif; ?>
-
-<h2>Messaggi programmati</h2>
-<table class="msg-table">
-  <tr><th>Invio previsto</th><th>Canale</th><th>Destinatario</th><th>Testo</th><th>Stato</th><th></th></tr>
-  <?php foreach ($rows as $r): ?>
-  <tr>
-    <td><?= h(date('d/m/Y H:i', (int)$r['send_at'])) ?></td>
-    <td><span class="msg-tag"><?= h($r['channel']) ?></span></td>
-    <td><?= h($r['chat_id']) ?></td>
-    <td><?= nl2br(h($r['text'])) ?></td>
-    <td><?= h($r['status']) ?><?= $r['error'] ? '<br><span class="flash-err">' . h($r['error']) . '</span>' : '' ?></td>
-    <td>
-      <?php if ($r['status'] === 'pending'): ?>
-      <form method="post" action="actions.php">
-        <input type="hidden" name="action" value="cancel">
-        <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-        <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
-        <button class="btn btn-ghost btn-sm" type="submit">Annulla</button>
-      </form>
-      <?php endif; ?>
-    </td>
-  </tr>
-  <?php endforeach; ?>
-  <?php if (!$rows): ?><tr><td colspan="6" class="muted">Nessun messaggio programmato.</td></tr><?php endif; ?>
-</table>
 <?php require __DIR__ . '/partials/page_bottom.php'; ?>
