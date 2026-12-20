@@ -16,7 +16,7 @@ if (empty($_SESSION['auth'])) {
     exit;
 }
 
-$base = getenv('DB_PATH') ? dirname((string)getenv('DB_PATH')) : '/var/lib/home';
+$base = dirname((string)env_get('DB_PATH', '/var/lib/home/home.sqlite'));
 $file = $base . '/screen/latest.png';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

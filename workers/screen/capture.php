@@ -7,7 +7,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../lib/db.php';
 
-$base = getenv('DB_PATH') ? dirname((string)getenv('DB_PATH')) : '/var/lib/home';
+$base = dirname((string)env_get('DB_PATH', '/var/lib/home/home.sqlite'));
 $dir = $base . '/screen';
 if (!is_dir($dir) && !mkdir($dir, 02750, true) && !is_dir($dir)) {
     fwrite(STDERR, "cartella screenshot non creabile\n");

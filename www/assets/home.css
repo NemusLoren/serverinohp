@@ -5,6 +5,7 @@
 
 html, body { background: var(--bg-canvas, #f5f7fb); color: var(--text-primary, #111827); font-size: 14px; line-height: 1.45; }
 a { color: inherit; text-decoration: none; }
+[hidden] { display: none !important; }
 h1, h2, h3 { margin: 0; }
 
 /* ---------- Menu superiore ---------- */

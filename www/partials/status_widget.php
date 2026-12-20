@@ -5,7 +5,6 @@ $st = json_decode(state_get('status_last', ''), true);
 $st = is_array($st) ? $st : null;
 $hist = json_decode(state_get('status_hist', ''), true);
 $hist = is_array($hist) ? $hist : [];
-$screenOk = is_file(dirname((string)(getenv('DB_PATH') ?: '/var/lib/home/home.sqlite')) . '/screen/latest.png');
 
 $series = fn(string $k) => array_map(fn($r) => $r[$k] ?? null, $hist);
 $lastOf = fn(string $k) => $hist ? ($hist[count($hist) - 1][$k] ?? null) : null;
@@ -30,21 +29,6 @@ $lastOf = fn(string $k) => $hist ? ($hist[count($hist) - 1][$k] ?? null) : null;
         ['Load 1 min', $loadNow, '', '#0d9488', $series('load')],
       ];
     ?>
-
-    <!-- Schermo del server: a richiesta. Il pulsante chiede uno screenshot; l'immagine compare quando è pronta. -->
-    <div style="margin-bottom:14px;border:1px solid var(--border-subtle);border-radius:10px;overflow:hidden;position:relative;background:var(--bg-surface-2)">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#fff;border-bottom:1px solid var(--border-subtle)">
-        <span style="color:#16a34a;font-size:12px;letter-spacing:.06em">SCHERMO DEL SERVER</span>
-        <span style="display:flex;gap:8px;align-items:center">
-          <span id="screenInfo" style="color:var(--text-muted);font-size:11px"><?= $screenOk ? 'ultimo: ' . h(date('d/m H:i:s', (int)filemtime(dirname((string)(getenv('DB_PATH') ?: '/var/lib/home/home.sqlite')) . '/screen/latest.png'))) : 'nessuno screenshot ancora' ?></span>
-          <button type="button" data-screen-capture class="btn btn-primary btn-sm">Aggiorna schermo</button>
-        </span>
-      </div>
-      <?php if ($screenOk): ?>
-      <img id="screenShot" src="api/screen.php?v=<?= (int)filemtime(dirname((string)(getenv('DB_PATH') ?: '/var/lib/home/home.sqlite')) . '/screen/latest.png') ?>" alt="Schermo del server" style="width:100%;display:block;max-height:420px;object-fit:contain">
-      <?php endif; ?>
-      <p id="screenMsg" class="muted" style="margin:0;padding:6px 10px;font-size:12px" hidden></p>
-    </div>
 
     <!-- Grafici degli ultimi minuti -->
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px">
