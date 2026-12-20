@@ -212,6 +212,53 @@ require __DIR__ . '/partials/page_top.php';
       .catch(function () {});
   }
   setInterval(refreshStatus, 5000);
+
+  // Screenshot a richiesta: il pulsante chiede lo scatto, poi aspetto che sia pronto e mostro l'immagine.
+  function screenCsrf() {
+    // Il token è già nei moduli della pagina (campo csrf).
+    var f = document.querySelector('input[name="csrf"]');
+    return Promise.resolve(f ? f.value : '');
+  }
+  function setScreenMsg(text) {
+    var m = document.getElementById('screenMsg');
+    if (!m) return;
+    m.textContent = text;
+    m.hidden = !text;
+  }
+  function waitForScreen(requestedAt, tries) {
+    fetch('api/screen.php?action=status', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (s) {
+        if (s.done >= requestedAt && s.has_image) {
+          var img = document.getElementById('screenShot');
+          if (!img) {
+            // Prima immagine: il riquadro non c'era, ricarico la home per mostrarlo.
+            location.reload();
+            return;
+          }
+          img.src = 'api/screen.php?v=' + s.image_at;
+          var info = document.getElementById('screenInfo');
+          if (info) info.textContent = 'ultimo: ' + new Date(s.image_at * 1000).toLocaleTimeString('it-IT');
+          setScreenMsg('');
+          return;
+        }
+        if (tries <= 0) { setScreenMsg('Lo screenshot non è arrivato. Il demone dello schermo è attivo?'); return; }
+        setTimeout(function () { waitForScreen(requestedAt, tries - 1); }, 1000);
+      })
+      .catch(function () { setScreenMsg('Errore di connessione.'); });
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-screen-capture]');
+    if (!btn) return;
+    btn.disabled = true;
+    setScreenMsg('Richiesta inviata: aspetto lo screenshot…');
+    screenCsrf().then(function (token) {
+      return fetch('api/screen.php', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF': token } });
+    }).then(function (r) { return r.json(); })
+      .then(function (j) { waitForScreen(j.requested, 25); })
+      .catch(function () { setScreenMsg('Richiesta non riuscita.'); })
+      .finally(function () { setTimeout(function () { btn.disabled = false; }, 1500); });
+  });
 })();
 </script>
 <?php require __DIR__ . '/partials/page_bottom.php'; ?>

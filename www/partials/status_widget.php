@@ -31,13 +31,20 @@ $lastOf = fn(string $k) => $hist ? ($hist[count($hist) - 1][$k] ?? null) : null;
       ];
     ?>
 
-    <!-- Schermo del server: ultimo screenshot, aggiornato ogni 10 secondi -->
-    <?php if ($screenOk): ?>
-    <div style="margin-bottom:14px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;position:relative">
-      <div style="position:absolute;top:8px;left:10px;background:rgba(255,255,255,.9);color:#16a34a;font-size:11px;padding:2px 8px;border-radius:6px;letter-spacing:.06em">● SCHERMO</div>
-      <img src="api/screen.php?v=<?= (int)floor(time() / 10) ?>" alt="Schermo del server" style="width:100%;display:block;max-height:420px;object-fit:contain;background:#f8fafc">
+    <!-- Schermo del server: a richiesta. Il pulsante chiede uno screenshot; l'immagine compare quando è pronta. -->
+    <div style="margin-bottom:14px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;position:relative;background:#f8fafc">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#fff;border-bottom:1px solid #e2e8f0">
+        <span style="color:#16a34a;font-size:12px;letter-spacing:.06em">SCHERMO DEL SERVER</span>
+        <span style="display:flex;gap:8px;align-items:center">
+          <span id="screenInfo" style="color:#64748b;font-size:11px"><?= $screenOk ? 'ultimo: ' . h(date('d/m H:i:s', (int)filemtime(dirname((string)(getenv('DB_PATH') ?: '/var/lib/home/home.sqlite')) . '/screen/latest.png'))) : 'nessuno screenshot ancora' ?></span>
+          <button type="button" data-screen-capture class="btn btn-primary btn-sm">Aggiorna schermo</button>
+        </span>
+      </div>
+      <?php if ($screenOk): ?>
+      <img id="screenShot" src="api/screen.php?v=<?= (int)filemtime(dirname((string)(getenv('DB_PATH') ?: '/var/lib/home/home.sqlite')) . '/screen/latest.png') ?>" alt="Schermo del server" style="width:100%;display:block;max-height:420px;object-fit:contain">
+      <?php endif; ?>
+      <p id="screenMsg" class="muted" style="margin:0;padding:6px 10px;font-size:12px" hidden></p>
     </div>
-    <?php endif; ?>
 
     <!-- Grafici degli ultimi minuti -->
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px">
