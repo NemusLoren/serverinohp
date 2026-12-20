@@ -10,6 +10,7 @@ require_once __DIR__ . '/../../lib/mcp.php';
 require_once __DIR__ . '/../../lib/followup.php';
 require_once __DIR__ . '/../../lib/todo_sync.php';
 require_once __DIR__ . '/../../lib/reply_assist.php';
+require_once __DIR__ . '/../../lib/status.php';
 
 // Una sola istanza alla volta.
 $lockDir = getenv('XDG_RUNTIME_DIR') ?: sys_get_temp_dir();
@@ -58,12 +59,22 @@ function heartbeat(bool $online): void
 $lastBeat = 0;
 $lastCleanup = 0;
 $lastTodoExport = 0;
+$lastStatus = 0;
 $thunderbirdOnline = false;
 
 while (true) {
     if (time() - $lastBeat >= 10) {
         heartbeat($thunderbirdOnline);
         $lastBeat = time();
+    }
+    // Stato del server ogni minuto (alimentazione, temperature, servizi). Non blocca il ciclo se fallisce.
+    if (time() - $lastStatus >= 60) {
+        try {
+            status_sample();
+        } catch (Throwable $e) {
+            error_log('status_sample: ' . $e->getMessage());
+        }
+        $lastStatus = time();
     }
     if (time() - $lastCleanup >= 86400) {
         // Pulizia: job finiti da più di 30 giorni.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 // Dashboard di Home: eventi, stato dei servizi, messaggi e azioni rapide.
 require __DIR__ . '/../lib/db.php';
 require __DIR__ . '/../lib/web.php';
+require __DIR__ . '/../lib/status.php';
 require_login();
 
 $title = 'Dashboard';
@@ -67,6 +68,70 @@ require __DIR__ . '/partials/page_top.php';
 </section>
 
 <section class="grid">
+  <!-- Stato del server: alimentazione, temperature, servizi (campionato ogni minuto dal worker di posta) -->
+  <article class="widget w-12">
+    <?php $st = json_decode(state_get('status_last', ''), true); $st = is_array($st) ? $st : null; ?>
+    <div class="widget-head">
+      <h2 class="widget-title">Stato del server</h2>
+      <span class="widget-sub"><?= $st ? 'aggiornato ' . h(date('H:i', (int)$st['at'])) : 'in attesa del primo controllo' ?></span>
+    </div>
+    <?php if (!$st): ?>
+      <p class="empty">Il primo controllo parte appena il worker di posta è attivo (ogni minuto).</p>
+    <?php else:
+      $p = $st['power']; $tp = $st['temps']['max']; $dk = $st['disk']; $mm = $st['memory'];
+      $srv = $st['services'];
+    ?>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:2px 28px">
+        <div class="status-line">
+          <span><span class="dot <?= $p['ac'] === false ? 'warn' : 'ok' ?>"></span>Alimentazione</span>
+          <span class="muted"><?= $p['ac'] === true ? 'rete' : ($p['ac'] === false ? 'batteria' : 'non rilevata') ?><?= $p['battery_pct'] !== null ? ' · ' . (int)$p['battery_pct'] . '%' : '' ?></span>
+        </div>
+        <div class="status-line">
+          <span><span class="dot <?= ($p['health_pct'] ?? 100) < 70 ? 'warn' : 'ok' ?>"></span>Salute batteria</span>
+          <span class="muted"><?= $p['health_pct'] !== null ? (int)$p['health_pct'] . '% della capacità originale' : 'non disponibile' ?><?= $p['cycles'] !== null ? ' · ' . (int)$p['cycles'] . ' cicli' : '' ?></span>
+        </div>
+        <div class="status-line">
+          <span><span class="dot <?= ($tp ?? 0) >= 80 ? 'warn' : 'ok' ?>"></span>Temperatura</span>
+          <span class="muted"><?= $tp !== null ? h($tp) . ' °C (massima)' : 'non disponibile' ?></span>
+        </div>
+        <div class="status-line">
+          <span><span class="dot <?= ($dk['used_pct'] ?? 0) >= 90 ? 'warn' : 'ok' ?>"></span>Disco</span>
+          <span class="muted"><?= $dk['used_pct'] !== null ? (int)$dk['used_pct'] . '% usato · ' . h($dk['free_gb']) . ' GB liberi' : 'non disponibile' ?></span>
+        </div>
+        <div class="status-line">
+          <span><span class="dot ok"></span>Memoria</span>
+          <span class="muted"><?= $mm['available_gb'] !== null ? h($mm['available_gb']) . ' GB liberi su ' . h($mm['total_gb']) : 'non disponibile' ?></span>
+        </div>
+        <div class="status-line">
+          <span><span class="dot ok"></span>Acceso da</span>
+          <span class="muted"><?= h(status_uptime_text((int)$st['uptime']['seconds'])) ?> · avviato <?= h(date('d/m H:i', (int)$st['uptime']['boot_at'])) ?></span>
+        </div>
+        <div class="status-line">
+          <span><span class="dot <?= $st['mail_worker']['ok'] ? 'ok' : 'warn' ?>"></span>Worker posta</span>
+          <span class="muted"><?= $st['mail_worker']['ok'] ? 'attivo' : 'non risponde' ?></span>
+        </div>
+        <div class="status-line">
+          <span><span class="dot <?= $st['tailscale'] ? 'ok' : 'warn' ?>"></span>Tailscale</span>
+          <span class="muted"><?= $st['tailscale'] ? 'connesso' : 'non connesso' ?></span>
+        </div>
+        <div class="status-line">
+          <span><span class="dot <?= $st['queue_old'] === 0 ? 'ok' : 'warn' ?>"></span>Coda in uscita</span>
+          <span class="muted"><?= $st['queue_old'] === 0 ? 'nessun invio bloccato' : (int)$st['queue_old'] . ' invii fermi da oltre un\'ora' ?></span>
+        </div>
+        <div class="status-line">
+          <span><span class="dot <?= $st['backup_last'] !== '' ? 'ok' : 'warn' ?>"></span>Backup</span>
+          <span class="muted"><?= $st['backup_last'] !== '' ? h($st['backup_last']) : 'nessun backup ancora' ?></span>
+        </div>
+        <?php foreach ($srv as $name => $up): ?>
+        <div class="status-line">
+          <span><span class="dot <?= $up ? 'ok' : 'warn' ?>"></span><?= h($name) ?></span>
+          <span class="muted"><?= $up ? 'attivo' : 'fermo' ?></span>
+        </div>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  </article>
+
   <!-- Oggi: eventi della giornata e aggiunta rapida -->
   <article class="widget w-5">
     <div class="widget-head">
