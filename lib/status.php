@@ -113,10 +113,12 @@ function status_mail_worker(): array
     return ['ok' => $age < 90, 'age' => $age, 'thunderbird' => (bool)$row['thunderbird_online']];
 }
 
+// L'interfaccia tailscale0 è di tipo tun: nel formato breve di `ip` lo stato è UNKNOWN quando è attiva,
+// quindi conto come attiva se ha uno stato UP o UNKNOWN e un indirizzo.
 function status_tailscale(): bool
 {
     $out = (string)shell_exec('ip -br addr show tailscale0 2>/dev/null');
-    return str_contains($out, 'UP');
+    return (bool)preg_match('/^tailscale0\s+(UP|UNKNOWN)\s+\S*\d+\.\d+/m', $out);
 }
 
 function status_queue(): int
