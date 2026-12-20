@@ -135,7 +135,7 @@ function llm_model_delete(string $name): void
     }
     foreach (['auto', 'chat'] as $purpose) {
         if (llm_model_for($purpose) === $name) {
-            throw new RuntimeException("Il modello «$name» è in uso per " . ($purpose === 'chat' ? 'la chat' : 'le automazioni') . '. Scegline un altro prima.');
+            throw new RuntimeException("Il modello «{$name}» è in uso per " . ($purpose === 'chat' ? 'la chat' : 'le automazioni') . '. Scegline un altro prima.');
         }
     }
     // Prima lo scarico dalla memoria (keep_alive 0), altrimenti resta caricato fino alla scadenza.

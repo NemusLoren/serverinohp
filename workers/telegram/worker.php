@@ -8,6 +8,7 @@ require_once __DIR__ . '/../../lib/db.php';
 require_once __DIR__ . '/../../lib/recurring.php';
 require_once __DIR__ . '/../../lib/schedule_nl.php';
 require_once __DIR__ . '/../../lib/favorites.php';
+require_once __DIR__ . '/../../lib/assistant.php';
 
 // Solo la tua chat può programmare messaggi dal bot (TELEGRAM_OWNER_CHAT_ID in /etc/home-dashboard/env).
 $ownerChat = (string)(env_get('TELEGRAM_OWNER_CHAT_ID', '') ?? '');
@@ -86,11 +87,11 @@ while (true) {
                     try {
                         // Prima i comandi dei preferiti, poi conferma, poi linguaggio naturale.
                         $reply = fav_handle_command($said);
-                        if ($reply === null) {
-                            $reply = in_array($norm, ['sì', 'si', 'sí', 'ok', 'conferma', 'no', 'annulla', 'annullo'], true)
-                                ? nl_confirm($norm)
-                                : null;
+                        if ($reply === null && in_array($norm, ['sì', 'si', 'sí', 'ok', 'conferma', 'va bene', 'yes', 'no', 'annulla', 'annullo', 'stop'], true)) {
+                            // La conferma vale per la prima azione in attesa: assistente (task, eventi), poi invio messaggi.
+                            $reply = assistant_confirm($norm) ?? nl_confirm($norm);
                         }
+                        $reply ??= assistant_handle($said);
                         $reply ??= nl_handle($said);
                     } catch (Throwable $e) {
                         $reply = 'Errore: ' . $e->getMessage();

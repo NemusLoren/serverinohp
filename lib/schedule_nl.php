@@ -64,10 +64,10 @@ function nl_resolve_recipient(PDO $pdo, string $query, string $channelHint): arr
         return ['channel' => $rows[0]['channel'], 'chat_id' => $rows[0]['address'], 'name' => $rows[0]['name']];
     }
     if (!$rows) {
-        return ['error' => "Non trovo «$q» in rubrica. Scrivi il nome esatto come in Contatti."];
+        return ['error' => "Non trovo «{$q}» in rubrica. Scrivi il nome esatto come in Contatti."];
     }
     $names = implode(', ', array_map(fn ($r) => $r['name'] . ' (' . $r['channel'] . ')', $rows));
-    return ['error' => "Ci sono più contatti con «$q»: $names. Quale intendi?"];
+    return ['error' => "Ci sono più contatti con «{$q}»: $names. Quale intendi?"];
 }
 
 // Interpreta il messaggio, prepara il riepilogo e lo mette in attesa di conferma.

@@ -48,6 +48,36 @@ require __DIR__ . '/partials/page_top.php';
   <p class="<?= $flash['ok'] ? 'flash-ok' : 'flash-err' ?>"><?= h($flash['msg']) ?></p>
 <?php endif; ?>
 
+<?php
+require_once __DIR__ . '/../lib/briefing.php';
+$bt = briefing_times();
+$ownerSet = trim((string)(env_get('TELEGRAM_OWNER_CHAT_ID', '') ?? '')) !== '';
+?>
+<section class="widget" id="riepiloghi">
+  <div class="widget-head">
+    <h2 class="widget-title">Riepiloghi su Telegram</h2>
+    <span class="msg-tag"><?= $ownerSet ? 'attivi' : 'manca TELEGRAM_OWNER_CHAT_ID' ?></span>
+  </div>
+  <p class="muted" style="margin:0">Ogni giorno ti scrivo eventi, task, mail urgenti e stato del server. Lascia vuoto un orario per spegnere quel riepilogo. Il testo non esce dal server se non verso la tua chat.</p>
+  <form method="post" action="actions.php" class="inline-form" style="grid-template-columns:repeat(2,minmax(0,1fr)) auto">
+    <input type="hidden" name="action" value="briefing_save">
+    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+    <label style="display:grid;gap:6px">Mattino
+      <input class="input" type="time" name="morning" value="<?= h($bt['morning']) ?>">
+    </label>
+    <label style="display:grid;gap:6px">Sera
+      <input class="input" type="time" name="evening" value="<?= h($bt['evening']) ?>">
+    </label>
+    <button class="btn btn-primary" type="submit" style="align-self:end">Salva</button>
+  </form>
+  <form method="post" action="actions.php" style="display:flex;gap:8px;flex-wrap:wrap">
+    <input type="hidden" name="action" value="briefing_test">
+    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+    <button class="btn btn-ghost" type="submit" name="kind" value="morning">Invia ora il riepilogo del mattino</button>
+    <button class="btn btn-ghost" type="submit" name="kind" value="evening">Invia ora quello della sera</button>
+  </form>
+</section>
+
 <section class="widget">
   <div class="widget-head">
     <h2 class="widget-title">Amazon Bedrock</h2>

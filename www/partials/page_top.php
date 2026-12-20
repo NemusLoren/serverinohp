@@ -36,6 +36,9 @@ require __DIR__ . '/icons.php';
       <span>Altro</span>
     </button>
   </nav>
+  <a class="hs-iconbtn<?= $active === 'search' ? ' is-on' : '' ?>" href="search.php" title="Cerca ovunque (tasto /)" aria-label="Cerca">
+    <svg class="hs-ic" aria-hidden="true"><use href="#ic-search"></use></svg>
+  </a>
   <button type="button" class="hs-iconbtn hs-theme" id="hsTheme" title="Tema chiaro/scuro" aria-label="Cambia tema">
     <svg class="hs-ic hs-ic-moon" aria-hidden="true"><use href="#ic-moon"></use></svg>
     <svg class="hs-ic hs-ic-sun" aria-hidden="true"><use href="#ic-sun"></use></svg>
@@ -79,6 +82,11 @@ require __DIR__ . '/icons.php';
     });
     document.addEventListener('click', function (e) { if (!panel.contains(e.target)) close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    // Tasto «/» = cerca ovunque (se non stai scrivendo in un campo)
+    document.addEventListener('keydown', function (e) {
+      var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); location.href = 'search.php'; }
+    });
   })();
 </script>
 

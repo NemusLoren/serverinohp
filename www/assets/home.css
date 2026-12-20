@@ -43,6 +43,9 @@ h1, h2, h3 { margin: 0; }
   background: var(--bg-surface, #fff); color: var(--text-secondary, #4b5563); cursor: pointer;
   display: grid; place-items: center;
 }
+.hs-iconbtn.is-on { color: var(--accent, #16a34a); border-color: var(--accent, #16a34a); }
+a.hs-iconbtn { text-decoration: none; }
+a.hs-iconbtn:hover { color: var(--accent, #16a34a); border-color: var(--accent, #16a34a); }
 .hs-iconbtn:hover { color: var(--danger, #dc2626); border-color: var(--danger, #dc2626); }
 
 /* ---------- Pagina ---------- */
@@ -224,3 +227,14 @@ a.widget-sub:hover { color: var(--accent, #16a34a); }
   .msg-table { display: block; overflow-x: auto; }
   .login-wrap { align-items: center; }
 }
+
+/* ---------- Cerca ---------- */
+.search-bar { display: flex; gap: 8px; max-width: 640px; }
+.search-bar .input { flex: 1; min-width: 0; }
+.search-row { grid-template-columns: minmax(0, 1fr); border-radius: 8px; padding-left: 6px; padding-right: 6px; }
+a.search-row:hover { background: var(--bg-hover, #f2f4f7); }
+
+/* ---------- Controllo remoto ---------- */
+.remote-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--border-subtle, #e6e9f2); }
+.remote-state { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.remote-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

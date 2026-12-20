@@ -168,6 +168,24 @@ if ($action === 'event_delete') {
     go('index.php');
 }
 
+if ($action === 'briefing_save' || $action === 'briefing_test') {
+    require_once __DIR__ . '/../lib/briefing.php';
+    if ($action === 'briefing_save') {
+        foreach (['morning', 'evening'] as $k) {
+            $v = trim((string)($_POST[$k] ?? ''));
+            state_set('briefing_' . $k, preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v) ? $v : '');
+        }
+        $_SESSION['flash'] = ['ok' => true, 'msg' => 'Orari dei riepiloghi salvati.'];
+    } else {
+        $kind = ($_POST['kind'] ?? '') === 'evening' ? 'evening' : 'morning';
+        $sent = briefing_send(briefing_build($kind));
+        $_SESSION['flash'] = $sent
+            ? ['ok' => true, 'msg' => 'Riepilogo messo in coda: arriva su Telegram entro pochi secondi.']
+            : ['ok' => false, 'msg' => 'Non posso inviarlo: manca TELEGRAM_OWNER_CHAT_ID in /etc/home-dashboard/env.'];
+    }
+    go('settings.php#riepiloghi');
+}
+
 if ($action === 'bedrock_save') {
     $region = (string)($_POST['region'] ?? '');
     $model = trim((string)($_POST['model'] ?? ''));

@@ -6,6 +6,8 @@ declare(strict_types=1);
 // Il risultato va nello state (status_last), che la dashboard legge.
 
 require_once __DIR__ . '/../../lib/status.php';
+require_once __DIR__ . '/../../lib/briefing.php';
+require_once __DIR__ . '/../../lib/vnc.php';
 
 // Una sola istanza alla volta.
 $lockDir = getenv('XDG_RUNTIME_DIR') ?: sys_get_temp_dir();
@@ -20,6 +22,16 @@ while (true) {
         status_sample();
     } catch (Throwable $e) {
         error_log('status daemon: ' . $e->getMessage());
+    }
+    try {
+        briefing_tick(); // riepiloghi del mattino e della sera
+    } catch (Throwable $e) {
+        error_log('briefing: ' . $e->getMessage());
+    }
+    try {
+        vnc_tick(); // controllo remoto a richiesta, con spegnimento automatico
+    } catch (Throwable $e) {
+        error_log('vnc: ' . $e->getMessage());
     }
     $rest = 5.0 - (microtime(true) - $start);
     usleep((int)(max(0.0, $rest) * 1000000));
