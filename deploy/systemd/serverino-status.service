@@ -1,0 +1,19 @@
+# Servizio UTENTE (non di sistema): gira come leandro, senza sudo.
+# Campiona lo stato del server ogni 5 secondi per la dashboard.
+# Installazione come leandro:
+#   cp deploy/systemd/serverino-status.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now serverino-status
+
+[Unit]
+Description=Serverino - stato del server (campionamento ogni 5 s)
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/php /var/www/home/workers/status/daemon.php
+EnvironmentFile=/etc/home-dashboard/env
+UMask=0002
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

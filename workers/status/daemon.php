@@ -1,0 +1,26 @@
+<?php
+declare(strict_types=1);
+
+// Demone di stato: campiona ogni 5 secondi alimentazione, batteria, temperature, disco,
+// Wi-Fi, Tailscale e servizi. Gira come servizio utente di leandro (non serve sudo).
+// Il risultato va nello state (status_last), che la dashboard legge.
+
+require_once __DIR__ . '/../../lib/status.php';
+
+// Una sola istanza alla volta.
+$lockDir = getenv('XDG_RUNTIME_DIR') ?: sys_get_temp_dir();
+$lock = fopen($lockDir . '/serverino-status.lock', 'c');
+if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+    exit(0);
+}
+
+while (true) {
+    $start = microtime(true);
+    try {
+        status_sample();
+    } catch (Throwable $e) {
+        error_log('status daemon: ' . $e->getMessage());
+    }
+    $rest = 5.0 - (microtime(true) - $start);
+    usleep((int)(max(0.0, $rest) * 1000000));
+}
