@@ -7,9 +7,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../lib/env.php';
 
+@chmod(dirname(getenv('DB_PATH') ?: '/var/lib/home/home.sqlite') . '/screen', 0750);
 $base = getenv('DB_PATH') ? dirname((string)getenv('DB_PATH')) : '/var/lib/home';
 $dir = $base . '/screen';
-if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) {
+if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
     fwrite(STDERR, "cartella screenshot non creabile\n");
     exit(1);
 }
@@ -21,7 +22,7 @@ while (true) {
     $rc = 1;
     exec('timeout 20 gnome-screenshot -f ' . escapeshellarg($tmp) . ' 2>&1', $out, $rc);
     if ($rc === 0 && is_file($tmp) && filesize($tmp) > 0) {
-        @chmod($tmp, 0600);
+        @chmod($tmp, 0640); // leggibile dal gruppo www-data (la pagina), non dagli altri
         rename($tmp, $dir . '/latest.png'); // sostituzione atomica: la pagina non legge mai un file a metà
     } else {
         error_log('screen capture: ' . mb_substr(implode(' ', $out), 0, 200));

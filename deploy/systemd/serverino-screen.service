@@ -13,7 +13,7 @@ ExecStart=/usr/bin/php /var/www/home/workers/screen/capture.php
 EnvironmentFile=/etc/home-dashboard/env
 Environment=DISPLAY=:0
 Environment=XAUTHORITY=/home/leandro/.Xauthority
-UMask=0077
+UMask=0027
 Restart=always
 RestartSec=5
 
