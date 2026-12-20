@@ -43,10 +43,10 @@ $tgOk = state_get('tg_offset', '') !== '';
 $hour = (int)date('G');
 $greeting = $hour < 12 ? 'Buongiorno' : ($hour < 18 ? 'Buon pomeriggio' : 'Buonasera');
 
+$subtitle = $greeting . ' · ' . date('d/m/Y H:i');
 require __DIR__ . '/partials/head.php';
 require __DIR__ . '/partials/page_top.php';
 ?>
-<p class="muted" style="margin:-8px 0 0"><?= h($greeting) ?> · <?= h(date('d/m/Y H:i')) ?></p>
 
 <section class="stats">
   <div class="stat">
@@ -114,7 +114,7 @@ require __DIR__ . '/partials/page_top.php';
       <a href="todo.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-check"></use></svg></span>Apri Todo</a>
       <a href="settings.php#whatsapp"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-phone"></use></svg></span>Collega WhatsApp</a>
       <a href="messages.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-chat"></use></svg></span>Tutti i messaggi</a>
-      <a href="scheduled.php">Messaggi programmati</a>
+      <a href="scheduled.php"><span class="qi"><svg class="hs-ic" aria-hidden="true"><use href="#ic-clock"></use></svg></span>Messaggi programmati</a>
     </div>
   </article>
 

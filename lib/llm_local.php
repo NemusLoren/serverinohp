@@ -173,7 +173,6 @@ function llm_http(string $method, string $path, ?array $payload, int $timeout): 
     curl_setopt_array($ch, $opts);
     $body = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    curl_close($ch);
     return [$code, $body === false ? null : (string)$body];
 }
 

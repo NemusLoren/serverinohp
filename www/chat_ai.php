@@ -18,35 +18,40 @@ require __DIR__ . '/partials/page_top.php';
 <style>
   .chat-wrap { display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start; }
   @media (max-width: 760px) { .chat-wrap { grid-template-columns: 1fr; } }
-  .chat-side { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; }
+  .chat-side { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 12px; }
   .chat-item { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
-  .chat-item:hover { background: #f1f5f9; }
+  .chat-item:hover { background: var(--bg-surface-2); }
   .chat-item.is-on { background: #dcfce7; color: #14532d; font-weight: 600; }
   .chat-item span.t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chat-main { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; min-height: 60vh; }
+  .chat-main { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; min-height: 60vh; }
   .chat-log { flex: 1; overflow-y: auto; max-height: 56vh; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px; }
   .bubble { max-width: 80%; padding: 9px 13px; border-radius: 14px; white-space: pre-wrap; line-height: 1.45; font-size: 15px; }
-  .bubble.user { align-self: flex-end; background: #16a34a; color: #fff; border-bottom-right-radius: 4px; }
-  .bubble.assistant { align-self: flex-start; background: #f1f5f9; color: #0f172a; border-bottom-left-radius: 4px; }
-  .bstats { align-self: flex-start; font-size: 11px; color: #64748b; margin: -6px 0 0 6px; font-variant-numeric: tabular-nums; }
-  .model-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
+  .bubble.user { align-self: flex-end; background: var(--accent); color: var(--bg-surface); border-bottom-right-radius: 4px; }
+  .bubble.assistant { align-self: flex-start; background: var(--bg-surface-2); color: var(--text-primary); border-bottom-left-radius: 4px; }
+  .bstats { align-self: flex-start; font-size: 11px; color: var(--text-muted); margin: -6px 0 0 6px; font-variant-numeric: tabular-nums; }
+  .model-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); font-size: 13px; }
   .model-row:last-child { border-bottom: 0; }
   .tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #dcfce7; color: #14532d; }
   .tag.auto { background: #ccfbf1; color: #134e4a; }
-  .muted2 { color: #64748b; font-size: 12px; }
+  .muted2 { color: var(--text-muted); font-size: 12px; }
   .meters { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
-  .meter { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px 6px 6px; text-align: center; }
-  .meter .lbl { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: .06em; }
-  .meter .sub { font-size: 11px; color: #64748b; font-variant-numeric: tabular-nums; }
+  .meter { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 8px 6px 6px; text-align: center; }
+  .meter .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
+  .meter .sub { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .speed { background: linear-gradient(135deg,#dcfce7,#ffffff); border: 1px solid #bbf7d0; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
   .speed .big { font-size: 26px; font-weight: 700; color: #15803d; font-variant-numeric: tabular-nums; }
 </style>
 
-<section class="grid">
-  <article class="widget w-12">
+<section>
     <div class="chat-wrap">
       <!-- Colonna sinistra: misuratori, chat salvate e modelli -->
       <div>
+        <div class="chat-side">
+          <button class="btn btn-primary" type="button" id="newChat" style="width:100%">+ Nuova chat</button>
+          <div id="chatList" style="margin-top:10px;display:flex;flex-direction:column;gap:2px"></div>
+        </div>
+
+        <div style="height:14px"></div>
         <div class="meters" id="meters">
           <div class="meter"><div class="lbl">CPU</div><div class="muted2">in attesa…</div></div>
         </div>
@@ -54,11 +59,6 @@ require __DIR__ . '/partials/page_top.php';
           <div class="lbl muted2">Velocità ultima risposta</div>
           <div class="big" id="speedBig">—</div>
           <div class="muted2" id="speedSub">token al secondo</div>
-        </div>
-
-        <div class="chat-side">
-          <button class="btn btn-primary" type="button" id="newChat" style="width:100%">+ Nuova chat</button>
-          <div id="chatList" style="margin-top:10px;display:flex;flex-direction:column;gap:2px"></div>
         </div>
 
         <details class="chat-side" style="margin-top:14px" id="modelsBox">
@@ -87,7 +87,6 @@ require __DIR__ . '/partials/page_top.php';
         <p id="chatErr" style="color:#b91c1c;margin:8px 0 0" hidden></p>
       </div>
     </div>
-  </article>
 </section>
 
 <script>

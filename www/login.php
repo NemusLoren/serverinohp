@@ -22,7 +22,7 @@ require __DIR__ . '/partials/head.php';
 ?>
 <div class="login-wrap">
   <form class="quick-add-card login-card" method="post" action="login.php">
-    <h1 class="brand-title">Home</h1>
+    <div class="hs-brand"><span class="hs-logo" aria-hidden="true">N</span><h1 class="brand-title">Nemus Home</h1></div>
     <input class="input" type="password" name="password" placeholder="Password" required autofocus>
     <?php if ($flash): ?><p class="flash-err"><?= h($flash) ?></p><?php endif; ?>
     <button class="btn btn-primary" type="submit">Entra</button>

@@ -7,6 +7,7 @@ require_login();
 
 $title = 'Contatti';
 $active = 'contacts';
+$subtitle = 'Rubrica, preferiti e nickname';
 $pdo = db();
 
 // Recupero dei contatti già presenti nei messaggi ricevuti prima della rubrica automatica.
@@ -39,7 +40,7 @@ require __DIR__ . '/partials/page_top.php';
   <p class="flash-err"><?= $_GET['err'] === 'dup' ? 'Esiste già un contatto con questo canale e indirizzo.' : 'Controlla nome, canale e indirizzo (Telegram: solo numeri).' ?></p>
 <?php endif; ?>
 
-<form class="form-stack" method="post" action="actions.php">
+<form class="form-stack form-row" method="post" action="actions.php">
   <input type="hidden" name="action" value="contact_add">
   <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
   <label>Nome
@@ -51,7 +52,7 @@ require __DIR__ . '/partials/page_top.php';
       <option value="whatsapp"<?= $prefillChannel === 'whatsapp' ? ' selected' : '' ?>>WhatsApp</option>
     </select>
   </label>
-  <label>Indirizzo (Telegram: chat_id numerico · WhatsApp: numero con prefisso 39… oppure identificatore @lid)
+  <label>Indirizzo <span class="muted" style="text-transform:none;letter-spacing:0">(Telegram: chat_id · WhatsApp: numero con 39… o @lid)</span>
     <input class="input" name="address" required value="<?= h($prefillAddress) ?>">
   </label>
   <button class="btn btn-primary" type="submit">Salva contatto</button>

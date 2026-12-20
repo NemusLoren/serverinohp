@@ -3245,8 +3245,8 @@
 
       const badge = document.getElementById("boardIconBadge");
       badge.textContent = "📅";
-      badge.style.background = hexToRgba("#2563eb", 0.16);
-      badge.style.borderColor = hexToRgba("#2563eb", 0.38);
+      badge.style.background = hexToRgba("#16a34a", 0.16);
+      badge.style.borderColor = hexToRgba("#16a34a", 0.38);
       document.getElementById("boardTitle").innerHTML = isToday
         ? `<span>Oggi</span>`
         : `<span style="text-transform:capitalize;">${escapeHtml(dayLabel)}</span>`;

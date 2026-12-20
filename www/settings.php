@@ -9,6 +9,7 @@ require_login();
 
 $title = 'Impostazioni';
 $active = 'settings';
+$subtitle = 'Modelli, e-mail, WhatsApp e dati';
 
 $region = state_get('bedrock_region', 'eu-central-1');
 if (!array_key_exists($region, BEDROCK_REGIONS)) {

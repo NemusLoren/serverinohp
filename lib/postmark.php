@@ -41,7 +41,6 @@ function postmark_send(string $to, string $subject, string $text): string
     $raw = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $err = curl_error($ch);
-    curl_close($ch);
 
     if ($raw === false) {
         throw new RuntimeException('Postmark non raggiungibile: ' . $err);

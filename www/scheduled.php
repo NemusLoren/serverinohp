@@ -7,6 +7,7 @@ require_login();
 
 $title = 'Programmati';
 $active = 'scheduled';
+$subtitle = 'Messaggi in coda e ricorrenze';
 $rows = db()->query('SELECT id, channel, chat_id, text, send_at, status, error FROM outbox ORDER BY (status = \'pending\') DESC, send_at DESC LIMIT 200')->fetchAll();
 require_once __DIR__ . '/../lib/recurring.php';
 recurring_schema();

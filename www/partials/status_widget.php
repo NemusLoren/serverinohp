@@ -10,13 +10,13 @@ $screenOk = is_file(dirname((string)(getenv('DB_PATH') ?: '/var/lib/home/home.sq
 $series = fn(string $k) => array_map(fn($r) => $r[$k] ?? null, $hist);
 $lastOf = fn(string $k) => $hist ? ($hist[count($hist) - 1][$k] ?? null) : null;
 ?>
-  <article class="widget w-12" id="statusWidget" style="background:#ffffff;color:#0f172a;border:1px solid #e2e8f0;box-shadow:0 6px 24px rgba(22,163,74,.10);font-family:ui-monospace,SFMono-Regular,Menlo,monospace">
-    <div class="widget-head" style="border-bottom:1px solid #e2e8f0;margin-bottom:12px;padding-bottom:8px">
-      <h2 class="widget-title" style="color:#16a34a;letter-spacing:.08em;text-transform:uppercase">▌ Stato del server</h2>
-      <span class="widget-sub" style="color:#64748b"><?= $st ? 'live · ' . h(date('H:i:s', (int)$st['at'])) : 'in attesa del primo controllo' ?></span>
+  <article class="widget w-12" id="statusWidget">
+    <div class="widget-head">
+      <h2 class="widget-title"><svg class="hs-ic" aria-hidden="true"><use href="#ic-pulse"></use></svg>Stato del server</h2>
+      <span class="widget-sub"><span class="dot ok"></span><?= $st ? 'in diretta · ' . h(date('H:i:s', (int)$st['at'])) : 'in attesa del primo controllo' ?></span>
     </div>
     <?php if (!$st): ?>
-      <p style="color:#64748b">Il primo controllo parte appena il demone di stato è attivo.</p>
+      <p class="muted">Il primo controllo parte appena il demone di stato è attivo.</p>
     <?php else:
       $p = $st['power']; $tp = $st['temps']['max']; $dk = $st['disk']; $mm = $st['memory'];
       $cpu = $st['cpu'] ?? null; $procs = $st['procs'] ?? [];

@@ -6,7 +6,8 @@ require __DIR__ . '/../lib/web.php';
 require_login();
 
 $title = 'Nuovo messaggio';
-$active = 'compose';
+$active = 'messages';
+$subtitle = 'Invia subito o programma per dopo';
 $contacts = db()->query('SELECT id, name, channel FROM contacts ORDER BY name COLLATE NOCASE')->fetchAll();
 
 // Se arrivo dalla rubrica ("Scrivi"), il destinatario è già precompilato con il nome.

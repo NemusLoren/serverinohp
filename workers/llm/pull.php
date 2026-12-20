@@ -62,7 +62,6 @@ curl_setopt_array($ch, [
 curl_exec($ch);
 $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 $curlErr = curl_error($ch);
-curl_close($ch);
 
 if ($error === null && !$done) {
     $error = $curlErr !== '' ? $curlErr : ('Ollama ha risposto con codice ' . $code);

@@ -8,6 +8,8 @@ require_login();
 
 $title = 'Messaggi';
 $active = 'messages';
+$subtitle = 'Conversazioni Telegram e WhatsApp';
+$actions = '<a class="btn btn-primary" href="compose.php">Nuovo messaggio</a>';
 $pdo = db();
 
 // Elenco conversazioni: una per canale + indirizzo, con ultimo messaggio.
