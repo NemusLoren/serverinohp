@@ -10,13 +10,13 @@ $screenOk = is_file(dirname((string)(getenv('DB_PATH') ?: '/var/lib/home/home.sq
 $series = fn(string $k) => array_map(fn($r) => $r[$k] ?? null, $hist);
 $lastOf = fn(string $k) => $hist ? ($hist[count($hist) - 1][$k] ?? null) : null;
 ?>
-  <article class="widget w-12" id="statusWidget" style="background:#0b1020;color:#e2e8f0;border:1px solid #1e293b;box-shadow:0 0 0 1px rgba(34,211,238,.15),0 10px 40px rgba(34,211,238,.08);font-family:ui-monospace,SFMono-Regular,Menlo,monospace">
-    <div class="widget-head" style="border-bottom:1px solid #1e293b;margin-bottom:12px;padding-bottom:8px">
-      <h2 class="widget-title" style="color:#22d3ee;letter-spacing:.08em;text-transform:uppercase">▌ Stato del server</h2>
-      <span class="widget-sub" style="color:#94a3b8"><?= $st ? 'live · ' . h(date('H:i:s', (int)$st['at'])) : 'in attesa del primo controllo' ?></span>
+  <article class="widget w-12" id="statusWidget" style="background:#ffffff;color:#0f172a;border:1px solid #e2e8f0;box-shadow:0 6px 24px rgba(22,163,74,.10);font-family:ui-monospace,SFMono-Regular,Menlo,monospace">
+    <div class="widget-head" style="border-bottom:1px solid #e2e8f0;margin-bottom:12px;padding-bottom:8px">
+      <h2 class="widget-title" style="color:#16a34a;letter-spacing:.08em;text-transform:uppercase">▌ Stato del server</h2>
+      <span class="widget-sub" style="color:#64748b"><?= $st ? 'live · ' . h(date('H:i:s', (int)$st['at'])) : 'in attesa del primo controllo' ?></span>
     </div>
     <?php if (!$st): ?>
-      <p style="color:#94a3b8">Il primo controllo parte appena il demone di stato è attivo.</p>
+      <p style="color:#64748b">Il primo controllo parte appena il demone di stato è attivo.</p>
     <?php else:
       $p = $st['power']; $tp = $st['temps']['max']; $dk = $st['disk']; $mm = $st['memory'];
       $cpu = $st['cpu'] ?? null; $procs = $st['procs'] ?? [];
@@ -24,27 +24,27 @@ $lastOf = fn(string $k) => $hist ? ($hist[count($hist) - 1][$k] ?? null) : null;
       $memPct = ($mm['total_gb'] ?? 0) > 0 ? round((1 - ($mm['available_gb'] ?? 0) / $mm['total_gb']) * 100, 1) : null;
       $loadNow = $cpu['load'][0] ?? null;
       $cards = [
-        ['CPU', $cpuTotal, '%', '#22d3ee', $series('cpu')],
-        ['Temperatura', $tp, '°C', '#fb923c', $series('temp')],
-        ['Memoria', $memPct, '%', '#e879f9', $series('mem')],
-        ['Load 1 min', $loadNow, '', '#4ade80', $series('load')],
+        ['CPU', $cpuTotal, '%', '#16a34a', $series('cpu')],
+        ['Temperatura', $tp, '°C', '#ea580c', $series('temp')],
+        ['Memoria', $memPct, '%', '#7c3aed', $series('mem')],
+        ['Load 1 min', $loadNow, '', '#0d9488', $series('load')],
       ];
     ?>
 
     <!-- Schermo del server: ultimo screenshot, aggiornato ogni 10 secondi -->
     <?php if ($screenOk): ?>
-    <div style="margin-bottom:14px;border:1px solid #1e293b;border-radius:10px;overflow:hidden;position:relative">
-      <div style="position:absolute;top:8px;left:10px;background:rgba(2,6,23,.75);color:#22d3ee;font-size:11px;padding:2px 8px;border-radius:6px;letter-spacing:.06em">● SCHERMO</div>
-      <img src="api/screen.php?v=<?= (int)floor(time() / 10) ?>" alt="Schermo del server" style="width:100%;display:block;max-height:420px;object-fit:contain;background:#020617">
+    <div style="margin-bottom:14px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;position:relative">
+      <div style="position:absolute;top:8px;left:10px;background:rgba(255,255,255,.9);color:#16a34a;font-size:11px;padding:2px 8px;border-radius:6px;letter-spacing:.06em">● SCHERMO</div>
+      <img src="api/screen.php?v=<?= (int)floor(time() / 10) ?>" alt="Schermo del server" style="width:100%;display:block;max-height:420px;object-fit:contain;background:#f8fafc">
     </div>
     <?php endif; ?>
 
     <!-- Grafici degli ultimi minuti -->
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px">
       <?php foreach ($cards as [$label, $now, $unit, $color, $values]): ?>
-      <div style="background:#020617;border:1px solid #1e293b;border-radius:10px;padding:10px 12px">
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px">
         <div style="display:flex;justify-content:space-between;align-items:baseline">
-          <span style="color:#94a3b8;font-size:12px;letter-spacing:.06em;text-transform:uppercase"><?= h($label) ?></span>
+          <span style="color:#64748b;font-size:12px;letter-spacing:.06em;text-transform:uppercase"><?= h($label) ?></span>
           <span style="color:<?= h($color) ?>;font-size:22px;font-weight:700;text-shadow:0 0 12px <?= h($color) ?>66"><?= $now !== null ? h($now) . h($unit) : '—' ?></span>
         </div>
         <?= status_sparkline($values, $color) ?>
@@ -54,16 +54,16 @@ $lastOf = fn(string $k) => $hist ? ($hist[count($hist) - 1][$k] ?? null) : null;
 
     <!-- Core della CPU: il colore va dal verde (libero) al rosso (saturo) -->
     <?php if ($cpu): ?>
-    <div style="background:#020617;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;margin-bottom:14px">
-      <div style="color:#94a3b8;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px">
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:14px">
+      <div style="color:#64748b;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px">
         Core · totale <span style="color:<?= status_heat($cpuTotal) ?>"><?= $cpuTotal !== null ? h($cpuTotal) . '%' : '…' ?></span>
         · load <?= h(implode(' / ', $cpu['load'])) ?>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px 12px">
         <?php foreach ($cpu['cores'] as $i => $c): $col = status_heat($c); ?>
         <div style="font-size:11px">
-          <div style="color:#94a3b8">C<?= (int)$i ?> <span style="color:<?= $col ?>"><?= $c !== null ? h($c) . '%' : '…' ?></span></div>
-          <div style="height:8px;border-radius:4px;background:#0f172a;overflow:hidden;box-shadow:inset 0 0 0 1px #1e293b">
+          <div style="color:#64748b">C<?= (int)$i ?> <span style="color:<?= $col ?>"><?= $c !== null ? h($c) . '%' : '…' ?></span></div>
+          <div style="height:8px;border-radius:4px;background:#0f172a;overflow:hidden;box-shadow:inset 0 0 0 1px #e2e8f0">
             <div style="height:100%;width:<?= $c !== null ? (float)$c : 0 ?>%;background:<?= $col ?>;box-shadow:0 0 8px <?= $col ?>"></div>
           </div>
         </div>
@@ -74,9 +74,9 @@ $lastOf = fn(string $k) => $hist ? ($hist[count($hist) - 1][$k] ?? null) : null;
 
     <!-- Processi: i più attivi, con colore per uso di CPU -->
     <?php if ($procs): ?>
-    <div style="background:#020617;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:12px">
-      <div style="color:#94a3b8;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">Processi</div>
-      <div style="display:grid;grid-template-columns:70px 1fr 90px 90px;gap:4px 10px;color:#94a3b8;border-bottom:1px solid #1e293b;padding-bottom:4px;margin-bottom:4px">
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:12px">
+      <div style="color:#64748b;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">Processi</div>
+      <div style="display:grid;grid-template-columns:70px 1fr 90px 90px;gap:4px 10px;color:#64748b;border-bottom:1px solid #e2e8f0;padding-bottom:4px;margin-bottom:4px">
         <span>PID</span><span>nome · utente</span><span>CPU</span><span>RAM</span>
       </div>
       <?php foreach ($procs as $pr): $col = status_heat((float)$pr['cpu']); ?>
@@ -84,7 +84,7 @@ $lastOf = fn(string $k) => $hist ? ($hist[count($hist) - 1][$k] ?? null) : null;
         <span style="color:#64748b"><?= (int)$pr['pid'] ?></span>
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= h($pr['name']) ?> <span style="color:#64748b">· <?= h($pr['user']) ?></span></span>
         <span style="color:<?= $col ?>;font-weight:700"><?= h($pr['cpu']) ?>%</span>
-        <span style="color:#e879f9"><?= h($pr['mem_mb']) ?> MB</span>
+        <span style="color:#7c3aed"><?= h($pr['mem_mb']) ?> MB</span>
       </div>
       <?php endforeach; ?>
     </div>

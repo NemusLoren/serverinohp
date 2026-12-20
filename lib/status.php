@@ -381,7 +381,7 @@ function status_heat(?float $pct): string
         return '#64748b';
     }
     $hue = (int)round(120 - max(0, min(100, $pct)) * 1.2);
-    return "hsl($hue, 85%, 60%)";
+    return "hsl($hue, 70%, 40%)";
 }
 
 function status_uptime_text(int $seconds): string
