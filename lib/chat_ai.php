@@ -1,68 +1,121 @@
 <?php
 declare(strict_types=1);
 
-// Chat AI nella dashboard: conversazione con il modello locale (Ollama, solo sul server).
-// Lo storico vive nel database, tabella ai_chat. Niente dati esterni: il modello resta sul server.
+// Chat AI: conversazioni salvate (come ChatGPT). Ogni chat ha un titolo, un modello e uno storico.
+// Il modello gira sul server (Ollama). Lo storico vive nel database: tabelle ai_chats e ai_messages.
 
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/llm_local.php';
 
-const CHAT_AI_MAX_CHARS = 1500;
-const CHAT_AI_CONTEXT = 8; // ultimi messaggi passati al modello
+const CHAT_AI_MAX_CHARS = 4000;      // lunghezza massima di un messaggio
+const CHAT_AI_CONTEXT_CHARS = 12000; // quanto storico passo al modello (i messaggi più vecchi cadono via)
 
 function chat_ai_schema(): void
 {
-    db()->exec('CREATE TABLE IF NOT EXISTS ai_chat (
+    db()->exec('CREATE TABLE IF NOT EXISTS ai_chats (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL DEFAULT \'\',
+        model TEXT NOT NULL DEFAULT \'\',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    )');
+    db()->exec('CREATE TABLE IF NOT EXISTS ai_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chat_id INTEGER NOT NULL,
         role TEXT NOT NULL,
         content TEXT NOT NULL,
         ts INTEGER NOT NULL
     )');
+    db()->exec('CREATE INDEX IF NOT EXISTS idx_ai_messages_chat ON ai_messages(chat_id, id)');
 }
 
-function chat_ai_history(int $limit = 60): array
+function chat_ai_list(): array
 {
-    $st = db()->prepare('SELECT id, role, content, ts FROM ai_chat ORDER BY id DESC LIMIT ?');
-    $st->bindValue(1, $limit, PDO::PARAM_INT);
-    $st->execute();
-    return array_reverse($st->fetchAll());
+    return db()->query('SELECT id, title, model, updated_at FROM ai_chats ORDER BY updated_at DESC LIMIT 200')->fetchAll();
 }
 
-function chat_ai_save(string $role, string $content): void
+function chat_ai_create(): int
 {
-    db()->prepare('INSERT INTO ai_chat (role, content, ts) VALUES (?, ?, ?)')
-        ->execute([$role, $content, time()]);
+    $now = time();
+    $model = llm_model_for('chat');
+    db()->prepare('INSERT INTO ai_chats (title, model, created_at, updated_at) VALUES (\'\', ?, ?, ?)')
+        ->execute([$model, $now, $now]);
+    return (int)db()->lastInsertId();
 }
 
-// Risponde a un messaggio dell'utente. Restituisce la risposta, o lancia un'eccezione con un messaggio leggibile.
-function chat_ai_answer(string $userText): string
+function chat_ai_get(int $id): ?array
 {
-    $userText = trim($userText);
-    if ($userText === '') {
+    $st = db()->prepare('SELECT id, title, model, updated_at FROM ai_chats WHERE id = ?');
+    $st->execute([$id]);
+    $chat = $st->fetch();
+    if (!$chat) {
+        return null;
+    }
+    $st = db()->prepare('SELECT role, content, ts FROM ai_messages WHERE chat_id = ? ORDER BY id');
+    $st->execute([$id]);
+    $chat['messages'] = $st->fetchAll();
+    return $chat;
+}
+
+function chat_ai_rename(int $id, string $title): void
+{
+    $title = trim(mb_substr($title, 0, 80));
+    db()->prepare('UPDATE ai_chats SET title = ? WHERE id = ?')->execute([$title, $id]);
+}
+
+function chat_ai_set_model(int $id, string $model): void
+{
+    if (!llm_model_name_ok($model)) {
+        throw new RuntimeException('Nome modello non valido.');
+    }
+    db()->prepare('UPDATE ai_chats SET model = ? WHERE id = ?')->execute([$model, $id]);
+}
+
+function chat_ai_delete(int $id): void
+{
+    db()->prepare('DELETE FROM ai_messages WHERE chat_id = ?')->execute([$id]);
+    db()->prepare('DELETE FROM ai_chats WHERE id = ?')->execute([$id]);
+}
+
+// Manda un messaggio nella chat e salva domanda e risposta. Ritorna la risposta.
+function chat_ai_send(int $chatId, string $text): string
+{
+    $text = trim($text);
+    if ($text === '') {
         throw new RuntimeException('Scrivi un messaggio.');
     }
-    if (mb_strlen($userText) > CHAT_AI_MAX_CHARS) {
+    if (mb_strlen($text) > CHAT_AI_MAX_CHARS) {
         throw new RuntimeException('Messaggio troppo lungo (massimo ' . CHAT_AI_MAX_CHARS . ' caratteri).');
     }
-
-    chat_ai_schema();
-    // Contesto: ultimi messaggi della conversazione, senza quello appena scritto (lo aggiungo io sotto).
-    $recent = array_slice(chat_ai_history(CHAT_AI_CONTEXT), -CHAT_AI_CONTEXT);
-    $lines = [];
-    foreach ($recent as $m) {
-        $who = $m['role'] === 'user' ? 'Utente' : 'Assistente';
-        $lines[] = $who . ': ' . $m['content'];
+    $chat = chat_ai_get($chatId);
+    if ($chat === null) {
+        throw new RuntimeException('Chat non trovata.');
     }
-    $prompt = ($lines ? "Conversazione finora:\n" . implode("\n", $lines) . "\n\n" : '')
-        . 'Messaggio attuale dell\'utente: ' . $userText;
 
-    $system = 'Sei l\'assistente personale di Leandro, sul suo server domestico. Rispondi in italiano, '
-        . 'in modo breve e chiaro (massimo cinque frasi). Non inventare dati: se non sai, dillo. '
-        . 'Non puoi eseguire comandi né inviare messaggi.';
-
-    $answer = llm_local_generate($system, $prompt, false, 400, 90);
-    if ($answer === null || trim($answer) === '') {
-        throw new RuntimeException('Il modello locale non ha risposto. Riprova tra poco.');
+    // Storico: parto dai messaggi più recenti e mi fermo quando supero il budget di caratteri.
+    $history = [];
+    $budget = CHAT_AI_CONTEXT_CHARS;
+    foreach (array_reverse($chat['messages']) as $m) {
+        $len = mb_strlen($m['content']);
+        if ($len > $budget) {
+            break;
+        }
+        $budget -= $len;
+        array_unshift($history, ['role' => $m['role'], 'content' => $m['content']]);
     }
-    return trim($answer);
+
+    $system = 'Sei l\'assistente personale di Leandro, sul suo server domestico. Rispondi in italiano, chiaro e utile. '
+        . 'Non puoi eseguire comandi né inviare messaggi. Se non sai una cosa, dillo.';
+    $messages = array_merge([['role' => 'system', 'content' => $system]], $history, [['role' => 'user', 'content' => $text]]);
+
+    $model = $chat['model'] !== '' ? $chat['model'] : llm_model_for('chat');
+    $answer = llm_chat($messages, $model);
+
+    $now = time();
+    $ins = db()->prepare('INSERT INTO ai_messages (chat_id, role, content, ts) VALUES (?, ?, ?, ?)');
+    $ins->execute([$chatId, 'user', $text, $now]);
+    $ins->execute([$chatId, 'assistant', $answer, $now]);
+    $title = $chat['title'] !== '' ? $chat['title'] : mb_substr($text, 0, 50);
+    db()->prepare('UPDATE ai_chats SET title = ?, updated_at = ? WHERE id = ?')->execute([$title, $now, $chatId]);
+    return $answer;
 }

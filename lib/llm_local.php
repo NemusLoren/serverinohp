@@ -1,18 +1,36 @@
 <?php
 declare(strict_types=1);
 
-// Modello locale (Ollama, solo 127.0.0.1): risponde a domande semplici e interpreta i comandi.
-// Non invia nulla da solo: ogni invio passa dalla conferma su Telegram.
+// Modelli locali (Ollama, solo 127.0.0.1). Due usi separati, ognuno con il suo modello:
+//  - 'auto': automazioni (Telegram, programmazione, risposte rapide). Default qwen2.5:3b.
+//  - 'chat': conversazioni nella pagina Chat AI. Default qwen2.5:3b.
+// Ogni invio passa comunque dalla conferma su Telegram: il modello non invia nulla da solo.
 // Se il modello non risponde o sbaglia formato, il chiamante usa Bedrock.
 
-const LLM_LOCAL_URL = 'http://127.0.0.1:11434/api/generate';
-const LLM_LOCAL_MODEL = 'qwen2.5:3b';
+require_once __DIR__ . '/db.php';
 
-// Chiamata a Ollama. Ritorna il testo generato, o null se non disponibile o in errore.
-function llm_local_generate(string $system, string $user, bool $json, int $maxTokens = 300, int $timeout = 60): ?string
+const LLM_LOCAL_BASE = 'http://127.0.0.1:11434';
+const LLM_LOCAL_MODEL = 'qwen2.5:3b'; // default di fabbrica, usato se non è stato scelto altro
+
+// Modello scelto per un uso ('auto' o 'chat'). Si cambia dalla pagina Chat AI.
+function llm_model_for(string $purpose): string
+{
+    $key = $purpose === 'chat' ? 'llm_chat_model' : 'llm_auto_model';
+    $name = trim(state_get($key, ''));
+    return $name !== '' ? $name : LLM_LOCAL_MODEL;
+}
+
+// Nome modello accettato: lettere, cifre e . _ / : - (es. qwen2.5:3b, llama3.2:1b).
+function llm_model_name_ok(string $name): bool
+{
+    return (bool)preg_match('/^[a-zA-Z0-9][a-zA-Z0-9._\/:-]{0,99}$/', $name);
+}
+
+// Chiamata semplice (un solo messaggio). Ritorna il testo, o null se non disponibile o in errore.
+function llm_local_generate(string $system, string $user, bool $json, int $maxTokens = 300, int $timeout = 60, ?string $model = null): ?string
 {
     $payload = [
-        'model' => LLM_LOCAL_MODEL,
+        'model' => $model ?? llm_model_for('auto'),
         'system' => $system,
         'prompt' => $user,
         'stream' => false,
@@ -21,23 +39,97 @@ function llm_local_generate(string $system, string $user, bool $json, int $maxTo
     if ($json) {
         $payload['format'] = 'json';
     }
-    $ch = curl_init(LLM_LOCAL_URL);
-    curl_setopt_array($ch, [
+    [$code, $body] = llm_http('POST', '/api/generate', $payload, $timeout);
+    if ($body === null || $code !== 200) {
+        return null;
+    }
+    $data = json_decode($body, true);
+    $text = is_array($data) ? trim((string)($data['response'] ?? '')) : '';
+    return $text === '' ? null : $text;
+}
+
+// Conversazione con storico: messages = [['role'=>'system|user|assistant','content'=>...], ...].
+// Ritorna il testo della risposta; lancia RuntimeException con un motivo leggibile se fallisce.
+function llm_chat(array $messages, string $model, int $maxTokens = 600, int $timeout = 180): string
+{
+    $payload = [
+        'model' => $model,
+        'messages' => $messages,
+        'stream' => false,
+        'options' => ['num_predict' => $maxTokens, 'temperature' => 0.4],
+    ];
+    [$code, $body] = llm_http('POST', '/api/chat', $payload, $timeout);
+    if ($body === null) {
+        throw new RuntimeException('Il modello locale non risponde.');
+    }
+    if ($code !== 200) {
+        $err = json_decode($body, true);
+        throw new RuntimeException('Modello: ' . ($err['error'] ?? ('errore ' . $code)));
+    }
+    $data = json_decode($body, true);
+    $text = trim((string)($data['message']['content'] ?? ''));
+    if ($text === '') {
+        throw new RuntimeException('Il modello non ha prodotto una risposta.');
+    }
+    return $text;
+}
+
+// Modelli installati: [['name', 'size_gb', 'modified']...]. Lancia eccezione se Ollama non risponde.
+function llm_models_installed(): array
+{
+    [$code, $body] = llm_http('GET', '/api/tags', null, 10);
+    if ($body === null || $code !== 200) {
+        throw new RuntimeException('Ollama non risponde.');
+    }
+    $data = json_decode($body, true);
+    $out = [];
+    foreach (($data['models'] ?? []) as $m) {
+        $out[] = [
+            'name' => (string)($m['name'] ?? ''),
+            'size_gb' => round((float)($m['size'] ?? 0) / 1073741824, 2),
+            'modified' => (string)($m['modified_at'] ?? ''),
+        ];
+    }
+    return $out;
+}
+
+// Elimina un modello. Non elimina quello in uso come default: prima va cambiato il default.
+function llm_model_delete(string $name): void
+{
+    if (!llm_model_name_ok($name)) {
+        throw new RuntimeException('Nome modello non valido.');
+    }
+    foreach (['auto', 'chat'] as $purpose) {
+        if (llm_model_for($purpose) === $name) {
+            throw new RuntimeException("Il modello «$name» è in uso per " . ($purpose === 'chat' ? 'la chat' : 'le automazioni') . '. Scegline un altro prima.');
+        }
+    }
+    [$code, $body] = llm_http('DELETE', '/api/delete', ['model' => $name], 30);
+    if ($code !== 200) {
+        $err = $body ? json_decode($body, true) : null;
+        throw new RuntimeException('Eliminazione non riuscita: ' . ($err['error'] ?? ('errore ' . $code)));
+    }
+}
+
+// Richiesta HTTP verso Ollama. Ritorna [codice, corpo] oppure [0, null] se non raggiungibile.
+function llm_http(string $method, string $path, ?array $payload, int $timeout): array
+{
+    $ch = curl_init(LLM_LOCAL_BASE . $path);
+    $opts = [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
+        CURLOPT_CUSTOMREQUEST => $method,
         CURLOPT_TIMEOUT => $timeout,
-    ]);
+        CURLOPT_CONNECTTIMEOUT => 5,
+    ];
+    if ($payload !== null) {
+        $opts[CURLOPT_HTTPHEADER] = ['Content-Type: application/json'];
+        $opts[CURLOPT_POSTFIELDS] = json_encode($payload, JSON_UNESCAPED_UNICODE);
+    }
+    curl_setopt_array($ch, $opts);
     $body = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);
-    if ($body === false || $code !== 200) {
-        return null;
-    }
-    $data = json_decode((string)$body, true);
-    $text = is_array($data) ? trim((string)($data['response'] ?? '')) : '';
-    return $text === '' ? null : $text;
+    return [$code, $body === false ? null : (string)$body];
 }
 
 // Risposta breve a una domanda semplice. Null se il modello locale non risponde.
