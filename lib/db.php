@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/env.php';
 
+// Fuso orario unico per tutto il progetto, anche per i worker in background (che di default usano UTC).
+date_default_timezone_set('Europe/Rome');
+
 // Connessione SQLite condivisa da dashboard e worker.
 // Il database sta in /var/lib/home (fuori dalla web root e dal repo).
 function db(): PDO

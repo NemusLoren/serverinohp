@@ -26,6 +26,7 @@ function backup_run(): string
     $copy = new PDO('sqlite:' . $file);
     $check = (string)$copy->query('PRAGMA integrity_check')->fetchColumn();
     $copy = null;
+    @chmod($file, 0600); // le copie contengono dati personali: solo chi le ha create
     if ($check !== 'ok') {
         @unlink($file);
         throw new RuntimeException('copia non valida: ' . $check);
