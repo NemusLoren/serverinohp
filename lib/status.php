@@ -283,11 +283,27 @@ function status_sample(): void
         $alerts[] = "Disco quasi pieno: {$d}% usato.";
     }
 
+    // Servizi: avviso solo se restano fermi per almeno 2 minuti, così un riavvio rapido non genera rumore.
+    // Quando tornano attivi, avviso una volta sola se avevo già avvisato.
+    $downSince = json_decode(state_get('svc_down', ''), true) ?: [];
+    $alerted = json_decode(state_get('svc_alerted', ''), true) ?: [];
     foreach ($now['services'] as $name => $up) {
-        if (($prev['services'][$name] ?? false) === true && $up === false) {
-            $alerts[] = "Servizio fermo: $name.";
+        if ($up) {
+            unset($downSince[$name]);
+            if (!empty($alerted[$name])) {
+                $alerts[] = "Servizio di nuovo attivo: $name.";
+                unset($alerted[$name]);
+            }
+            continue;
+        }
+        $downSince[$name] ??= time();
+        if (time() - $downSince[$name] >= 120 && empty($alerted[$name])) {
+            $alerts[] = "Servizio fermo da oltre 2 minuti: $name.";
+            $alerted[$name] = true;
         }
     }
+    state_set('svc_down', json_encode($downSince));
+    state_set('svc_alerted', json_encode($alerted));
 
     // Rete: il primo campionamento non avvisa, avvisa solo sui cambiamenti.
     $pWifi = $prev['wifi']['up'] ?? null;

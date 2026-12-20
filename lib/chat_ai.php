@@ -45,6 +45,7 @@ function chat_ai_answer(string $userText): string
         throw new RuntimeException('Messaggio troppo lungo (massimo ' . CHAT_AI_MAX_CHARS . ' caratteri).');
     }
 
+    chat_ai_schema();
     // Contesto: ultimi messaggi della conversazione, senza quello appena scritto (lo aggiungo io sotto).
     $recent = array_slice(chat_ai_history(CHAT_AI_CONTEXT), -CHAT_AI_CONTEXT);
     $lines = [];
