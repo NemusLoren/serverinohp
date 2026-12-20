@@ -119,6 +119,10 @@ require __DIR__ . '/partials/page_top.php';
           <span class="muted"><?= $st['queue_old'] === 0 ? 'nessun invio bloccato' : (int)$st['queue_old'] . ' invii fermi da oltre un\'ora' ?></span>
         </div>
         <div class="status-line">
+          <span><span class="dot <?= $st['wifi']['up'] ? 'ok' : 'warn' ?>"></span>Wi-Fi</span>
+          <span class="muted"><?= $st['wifi']['iface'] === null ? 'nessuna interfaccia Wi-Fi' : ($st['wifi']['up'] ? 'connesso (' . h($st['wifi']['iface']) . ')' : 'caduto') ?></span>
+        </div>
+        <div class="status-line">
           <span><span class="dot <?= $st['backup_last'] !== '' ? 'ok' : 'warn' ?>"></span>Backup</span>
           <span class="muted"><?= $st['backup_last'] !== '' ? h($st['backup_last']) : 'nessun backup ancora' ?></span>
         </div>

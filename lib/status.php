@@ -126,6 +126,17 @@ function status_queue(): int
     return (int)$st->fetchColumn();
 }
 
+// Interfaccia Wi-Fi: stato operativo da /sys (nessun comando, nessun sudo).
+function status_wifi(): array
+{
+    foreach (glob('/sys/class/net/*/wireless') ?: [] as $marker) {
+        $iface = basename(dirname($marker));
+        $oper = status_file("/sys/class/net/$iface/operstate");
+        return ['iface' => $iface, 'up' => $oper === 'up'];
+    }
+    return ['iface' => null, 'up' => false];
+}
+
 function status_collect(): array
 {
     $dbPath = getenv('DB_PATH') ?: '/var/lib/home/home.sqlite';
@@ -140,6 +151,7 @@ function status_collect(): array
         'load' => (string)explode(' ', (string)status_file('/proc/loadavg'))[0],
         'services' => status_services(),
         'mail_worker' => status_mail_worker(),
+        'wifi' => status_wifi(),
         'tailscale' => status_tailscale(),
         'queue_old' => status_queue(),
         'db_bytes' => $size,
@@ -197,6 +209,24 @@ function status_sample(): void
         if (($prev['services'][$name] ?? false) === true && $up === false) {
             $alerts[] = "Servizio fermo: $name.";
         }
+    }
+
+    // Rete: il primo campionamento non avvisa, avvisa solo sui cambiamenti.
+    $pWifi = $prev['wifi']['up'] ?? null;
+    $nWifi = $now['wifi']['up'];
+    if ($pWifi === true && $nWifi === false) {
+        $alerts[] = 'Wi-Fi caduto: il server non ha più rete.';
+    }
+    if ($pWifi === false && $nWifi === true) {
+        $alerts[] = 'Wi-Fi di nuovo connesso.';
+    }
+    $pTs = $prev['tailscale'] ?? null;
+    $nTs = $now['tailscale'];
+    if ($pTs === true && $nTs === false) {
+        $alerts[] = 'Tailscale disconnesso: il server non è più raggiungibile dal tuo tailnet.';
+    }
+    if ($pTs === false && $nTs === true) {
+        $alerts[] = 'Tailscale di nuovo connesso.';
     }
 
     foreach ($alerts as $a) {
