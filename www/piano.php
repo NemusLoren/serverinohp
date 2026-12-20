@@ -25,11 +25,11 @@ require __DIR__ . '/partials/page_top.php';
   .plan .mail { border-left: 3px solid var(--border-subtle); padding: 8px 12px; margin: 10px 0; }
   .plan .mail.high { border-color: #dc2626; }
   .plan .mail.medium { border-color: #d97706; }
-  .plan .mail.low { border-color: #64748b; }
+  .plan .mail.low { border-color: var(--text-muted); }
   .plan .tag { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
   .plan .tag.high { color: #dc2626; }
   .plan .tag.medium { color: #d97706; }
-  .plan .tag.low { color: #64748b; }
+  .plan .tag.low { color: var(--text-muted); }
   .plan .meta { color: var(--text-muted); font-size: 0.9rem; }
 </style>
 <div class="plan">

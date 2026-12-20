@@ -36,6 +36,10 @@ require __DIR__ . '/icons.php';
       <span>Altro</span>
     </button>
   </nav>
+  <button type="button" class="hs-iconbtn hs-theme" id="hsTheme" title="Tema chiaro/scuro" aria-label="Cambia tema">
+    <svg class="hs-ic hs-ic-moon" aria-hidden="true"><use href="#ic-moon"></use></svg>
+    <svg class="hs-ic hs-ic-sun" aria-hidden="true"><use href="#ic-sun"></use></svg>
+  </button>
   <form class="hs-logout" method="post" action="actions.php">
     <input type="hidden" name="action" value="logout">
     <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
@@ -54,6 +58,15 @@ require __DIR__ . '/icons.php';
   <?php endforeach; ?>
 </div>
 <script>
+  (function () {
+    var tb = document.getElementById('hsTheme');
+    if (tb) tb.addEventListener('click', function () {
+      var cur = document.documentElement.getAttribute('data-theme');
+      var next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('chrome_todo_hub_theme_v1', next); } catch (e) {}
+    });
+  })();
   (function () {
     var btn = document.getElementById('hsMoreBtn'), panel = document.getElementById('hsMore');
     if (!btn || !panel) return;

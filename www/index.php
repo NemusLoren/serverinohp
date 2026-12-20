@@ -68,8 +68,6 @@ require __DIR__ . '/partials/page_top.php';
 </section>
 
 <section class="grid">
-  <?php require __DIR__ . '/partials/status_widget.php'; ?>
-
   <!-- Oggi: eventi della giornata e aggiunta rapida -->
   <article class="widget w-5">
     <div class="widget-head">
@@ -198,6 +196,9 @@ require __DIR__ . '/partials/page_top.php';
       </div>
     <?php endif; ?>
   </article>
+
+  <!-- Stato del server: in fondo, si aggiorna da solo ogni 5 secondi -->
+  <?php require __DIR__ . '/partials/status_widget.php'; ?>
 </section>
 <script>
 // Aggiorna la sezione «Stato del server» ogni 5 secondi, senza ricaricare la pagina.

@@ -347,7 +347,7 @@ function status_sparkline(array $values, string $color, int $w = 300, int $h = 7
 {
     $clean = array_values(array_filter($values, fn($v) => $v !== null));
     if (count($clean) < 2) {
-        return '<div style="height:' . $h . 'px;display:flex;align-items:center;color:#64748b;font-size:12px">in attesa di dati…</div>';
+        return '<div style="height:' . $h . 'px;display:flex;align-items:center;color:var(--text-muted);font-size:12px">in attesa di dati…</div>';
     }
     $max = max(max($clean), 1.0);
     $min = min(0.0, min($clean));

@@ -20,26 +20,26 @@ require __DIR__ . '/partials/page_top.php';
   @media (max-width: 760px) { .chat-wrap { grid-template-columns: 1fr; } }
   .chat-side { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 12px; }
   .chat-item { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
-  .chat-item:hover { background: var(--bg-surface-2); }
-  .chat-item.is-on { background: #dcfce7; color: #14532d; font-weight: 600; }
+  .chat-item:hover { background: var(--bg-hover); }
+  .chat-item.is-on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .chat-item span.t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chat-main { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; min-height: 60vh; }
   .chat-log { flex: 1; overflow-y: auto; max-height: 56vh; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px; }
   .bubble { max-width: 80%; padding: 9px 13px; border-radius: 14px; white-space: pre-wrap; line-height: 1.45; font-size: 15px; }
   .bubble.user { align-self: flex-end; background: var(--accent); color: var(--bg-surface); border-bottom-right-radius: 4px; }
-  .bubble.assistant { align-self: flex-start; background: var(--bg-surface-2); color: var(--text-primary); border-bottom-left-radius: 4px; }
+  .bubble.assistant { align-self: flex-start; background: var(--bg-surface-3); color: var(--text-primary); border-bottom-left-radius: 4px; }
   .bstats { align-self: flex-start; font-size: 11px; color: var(--text-muted); margin: -6px 0 0 6px; font-variant-numeric: tabular-nums; }
   .model-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); font-size: 13px; }
   .model-row:last-child { border-bottom: 0; }
-  .tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #dcfce7; color: #14532d; }
-  .tag.auto { background: #ccfbf1; color: #134e4a; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .tag.auto { background: var(--bg-surface-3); color: var(--text-secondary); }
   .muted2 { color: var(--text-muted); font-size: 12px; }
   .meters { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
   .meter { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 8px 6px 6px; text-align: center; }
   .meter .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
   .meter .sub { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-  .speed { background: linear-gradient(135deg,#dcfce7,#ffffff); border: 1px solid #bbf7d0; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
-  .speed .big { font-size: 26px; font-weight: 700; color: #15803d; font-variant-numeric: tabular-nums; }
+  .speed { background: linear-gradient(135deg,var(--accent-soft),var(--bg-surface)); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+  .speed .big { font-size: 26px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
 </style>
 
 <section>
@@ -127,14 +127,14 @@ require __DIR__ . '/partials/page_top.php';
   function gauge(label, value, max, unit, sub) {
     var f = value === null || value === undefined ? 0 : Math.max(0, Math.min(1, value / max));
     var len = Math.PI * 50;
-    var col = value === null || value === undefined ? '#cbd5e1' : gaugeColor(f);
+    var col = value === null || value === undefined ? 'var(--border-strong)' : gaugeColor(f);
     var shown = value === null || value === undefined ? '—' : (Math.round(value * 10) / 10) + unit;
     return '<div class="meter">' +
       '<div class="lbl">' + label + '</div>' +
       '<svg viewBox="0 0 120 72" style="width:100%;max-width:150px;display:block;margin:2px auto">' +
-        '<path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="#e2e8f0" stroke-width="10" stroke-linecap="round"/>' +
-        '<path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="' + col + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + (f * len) + ' 999"/>' +
-        '<text x="60" y="58" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">' + shown + '</text>' +
+        '<path d="M10 62 A50 50 0 0 1 110 62" fill="none" style="stroke:var(--border-subtle)" stroke-width="10" stroke-linecap="round"/>' +
+        '<path d="M10 62 A50 50 0 0 1 110 62" fill="none" style="stroke:' + col + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + (f * len) + ' 999"/>' +
+        '<text x="60" y="58" text-anchor="middle" font-size="16" font-weight="700" style="fill:var(--text-primary)">' + shown + '</text>' +
       '</svg>' +
       '<div class="sub">' + (sub || '') + '</div>' +
     '</div>';

@@ -11,6 +11,7 @@
 
 /* Colonna cartelle */
 .mail-side { border-right: 1px solid var(--border-subtle); padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--bg-surface-2); overflow-y: auto; }
+.mail-side .btn { width: 100%; justify-content: center; }
 .mail-health { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
 .mail-health .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-muted); }
 .mail-health.ok .dot { background: #16a34a; }
@@ -30,7 +31,7 @@
 .mail-list { display: flex; flex-direction: column; border-right: 1px solid var(--border-subtle); min-width: 0; }
 .mail-search { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border-subtle); }
 .mail-search .input { flex: 1; min-width: 0; }
-.mail-list-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; font-size: 12px; color: var(--text-muted); border-bottom: 1px solid var(--border-subtle); }
+.mail-list-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 14px; font-size: 12px; color: var(--text-muted); border-bottom: 1px solid var(--border-subtle); }
 .mail-items { overflow-y: auto; flex: 1; }
 .mail-item {
   display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: start;
@@ -99,3 +100,15 @@
 /* Bozza di risposta e risposte rapide */
 .reply-draft { margin: 12px 0; display: grid; gap: 8px; }
 .reply-draft-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+/* Mobile: l'altezza tiene conto della barra di navigazione in basso */
+@media (max-width: 760px) {
+  .mail { height: calc(100vh - 58px - 66px); }
+}
+
+/* Tema scuro: etichette colorate leggibili */
+[data-theme="dark"] .auth-badge.pass { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+[data-theme="dark"] .auth-badge.fail { background: rgba(248, 113, 113, 0.16); color: #fca5a5; }
+[data-theme="dark"] .prio-high { background: rgba(248, 113, 113, 0.16); color: #fca5a5; }
+[data-theme="dark"] .prio-medium { background: rgba(245, 165, 36, 0.16); color: #fcd34d; }
+[data-theme="dark"] .prio-low { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
