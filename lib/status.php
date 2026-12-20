@@ -327,6 +327,61 @@ function status_sample(): void
         status_alert($a);
     }
     state_set('status_last', json_encode($now, JSON_UNESCAPED_UNICODE));
+
+    // Storico per i grafici: ultimi 120 campioni (circa 10 minuti).
+    $mem = $now['memory'];
+    $memPct = ($mem['total_gb'] ?? 0) > 0 ? round((1 - ($mem['available_gb'] ?? 0) / $mem['total_gb']) * 100, 1) : null;
+    $hist = json_decode(state_get('status_hist', ''), true) ?: [];
+    $hist[] = [
+        't' => $now['at'],
+        'cpu' => $now['cpu']['total'],
+        'temp' => $now['temps']['max'],
+        'mem' => $memPct,
+        'load' => $now['cpu']['load'][0] ?? null,
+    ];
+    state_set('status_hist', json_encode(array_slice($hist, -120)));
+}
+
+// Linea SVG di un andamento. $values può contenere null (campioni mancanti).
+function status_sparkline(array $values, string $color, int $w = 300, int $h = 70): string
+{
+    $clean = array_values(array_filter($values, fn($v) => $v !== null));
+    if (count($clean) < 2) {
+        return '<div style="height:' . $h . 'px;display:flex;align-items:center;color:#64748b;font-size:12px">in attesa di dati…</div>';
+    }
+    $max = max(max($clean), 1.0);
+    $min = min(0.0, min($clean));
+    $span = max($max - $min, 1.0);
+    $n = count($values);
+    $pts = [];
+    foreach ($values as $i => $v) {
+        if ($v === null) {
+            continue;
+        }
+        $x = $n > 1 ? $i * $w / ($n - 1) : 0;
+        $y = $h - (($v - $min) / $span) * ($h - 6) - 3;
+        $pts[] = round($x, 1) . ',' . round($y, 1);
+    }
+    $id = 'g' . substr(md5($color . count($values) . $max), 0, 8);
+    $line = implode(' ', $pts);
+    $area = '0,' . $h . ' ' . $line . ' ' . $w . ',' . $h;
+    return '<svg viewBox="0 0 ' . $w . ' ' . $h . '" preserveAspectRatio="none" style="width:100%;height:' . $h . 'px;display:block">'
+        . '<defs><linearGradient id="' . $id . '" x1="0" x2="0" y1="0" y2="1">'
+        . '<stop offset="0%" stop-color="' . $color . '" stop-opacity="0.45"/>'
+        . '<stop offset="100%" stop-color="' . $color . '" stop-opacity="0"/></linearGradient></defs>'
+        . '<polygon points="' . $area . '" fill="url(#' . $id . ')"/>'
+        . '<polyline points="' . $line . '" fill="none" stroke="' . $color . '" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>'
+        . '</svg>';
+}
+
+// Colore da verde a rosso secondo la percentuale (0 → verde, 100 → rosso).
+function status_heat(?float $pct): string
+{
+    if ($pct === null) {
+        return '#64748b';
+    }
+    $hue = (int)round(120 - max(0, min(100, $pct)) * 1.2);
+    return "hsl($hue, 85%, 60%)";
 }
 
 function status_uptime_text(int $seconds): string

@@ -1,0 +1,21 @@
+# Servizio UTENTE (non di sistema): gira come leandro, senza sudo.
+# Cattura lo schermo ogni 10 secondi per la dashboard (solo l'ultima immagine).
+# Installazione come leandro:
+#   cp deploy/systemd/serverino-screen.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now serverino-screen
+
+[Unit]
+Description=Serverino - screenshot dello schermo (ogni 10 s)
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/php /var/www/home/workers/screen/capture.php
+EnvironmentFile=/etc/home-dashboard/env
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/leandro/.Xauthority
+UMask=0077
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

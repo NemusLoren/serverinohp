@@ -1,96 +1,143 @@
 <?php
 // Sezione «Stato del server»: usata dalla home e dall'endpoint di aggiornamento (api/status_widget.php).
+// Stile scuro da cruscotto: colori che cambiano con il carico, grafici degli ultimi 10 minuti.
+$st = json_decode(state_get('status_last', ''), true);
+$st = is_array($st) ? $st : null;
+$hist = json_decode(state_get('status_hist', ''), true);
+$hist = is_array($hist) ? $hist : [];
+$screenOk = is_file(dirname((string)(getenv('DB_PATH') ?: '/var/lib/home/home.sqlite')) . '/screen/latest.png');
+
+$series = fn(string $k) => array_map(fn($r) => $r[$k] ?? null, $hist);
+$lastOf = fn(string $k) => $hist ? ($hist[count($hist) - 1][$k] ?? null) : null;
 ?>
-  <article class="widget w-12" id="statusWidget">
-    <?php $st = json_decode(state_get('status_last', ''), true); $st = is_array($st) ? $st : null; ?>
-    <div class="widget-head">
-      <h2 class="widget-title">Stato del server</h2>
-      <span class="widget-sub"><?= $st ? 'aggiornato ' . h(date('H:i', (int)$st['at'])) : 'in attesa del primo controllo' ?></span>
+  <article class="widget w-12" id="statusWidget" style="background:#0b1020;color:#e2e8f0;border:1px solid #1e293b;box-shadow:0 0 0 1px rgba(34,211,238,.15),0 10px 40px rgba(34,211,238,.08);font-family:ui-monospace,SFMono-Regular,Menlo,monospace">
+    <div class="widget-head" style="border-bottom:1px solid #1e293b;margin-bottom:12px;padding-bottom:8px">
+      <h2 class="widget-title" style="color:#22d3ee;letter-spacing:.08em;text-transform:uppercase">▌ Stato del server</h2>
+      <span class="widget-sub" style="color:#94a3b8"><?= $st ? 'live · ' . h(date('H:i:s', (int)$st['at'])) : 'in attesa del primo controllo' ?></span>
     </div>
     <?php if (!$st): ?>
-      <p class="empty">Il primo controllo parte appena il worker di posta è attivo (ogni minuto).</p>
+      <p style="color:#94a3b8">Il primo controllo parte appena il demone di stato è attivo.</p>
     <?php else:
       $p = $st['power']; $tp = $st['temps']['max']; $dk = $st['disk']; $mm = $st['memory'];
-      $srv = $st['services'];
+      $cpu = $st['cpu'] ?? null; $procs = $st['procs'] ?? [];
+      $cpuTotal = $cpu['total'] ?? null;
+      $memPct = ($mm['total_gb'] ?? 0) > 0 ? round((1 - ($mm['available_gb'] ?? 0) / $mm['total_gb']) * 100, 1) : null;
+      $loadNow = $cpu['load'][0] ?? null;
+      $cards = [
+        ['CPU', $cpuTotal, '%', '#22d3ee', $series('cpu')],
+        ['Temperatura', $tp, '°C', '#fb923c', $series('temp')],
+        ['Memoria', $memPct, '%', '#e879f9', $series('mem')],
+        ['Load 1 min', $loadNow, '', '#4ade80', $series('load')],
+      ];
     ?>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:2px 28px">
-        <div class="status-line">
-          <span><span class="dot <?= $p['ac'] === false ? 'warn' : 'ok' ?>"></span>Alimentazione</span>
-          <span class="muted"><?= $p['ac'] === true ? 'rete' : ($p['ac'] === false ? 'batteria' : 'non rilevata') ?><?= $p['battery_pct'] !== null ? ' · ' . (int)$p['battery_pct'] . '%' : '' ?></span>
+
+    <!-- Schermo del server: ultimo screenshot, aggiornato ogni 10 secondi -->
+    <?php if ($screenOk): ?>
+    <div style="margin-bottom:14px;border:1px solid #1e293b;border-radius:10px;overflow:hidden;position:relative">
+      <div style="position:absolute;top:8px;left:10px;background:rgba(2,6,23,.75);color:#22d3ee;font-size:11px;padding:2px 8px;border-radius:6px;letter-spacing:.06em">● SCHERMO</div>
+      <img src="api/screen.php?v=<?= (int)floor(time() / 10) ?>" alt="Schermo del server" style="width:100%;display:block;max-height:420px;object-fit:contain;background:#020617">
+    </div>
+    <?php endif; ?>
+
+    <!-- Grafici degli ultimi minuti -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px">
+      <?php foreach ($cards as [$label, $now, $unit, $color, $values]): ?>
+      <div style="background:#020617;border:1px solid #1e293b;border-radius:10px;padding:10px 12px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <span style="color:#94a3b8;font-size:12px;letter-spacing:.06em;text-transform:uppercase"><?= h($label) ?></span>
+          <span style="color:<?= h($color) ?>;font-size:22px;font-weight:700;text-shadow:0 0 12px <?= h($color) ?>66"><?= $now !== null ? h($now) . h($unit) : '—' ?></span>
         </div>
-        <div class="status-line">
-          <span><span class="dot <?= ($p['health_pct'] ?? 100) < 70 ? 'warn' : 'ok' ?>"></span>Salute batteria</span>
-          <span class="muted"><?= $p['health_pct'] !== null ? (int)$p['health_pct'] . '% della capacità originale' : 'non disponibile' ?><?= $p['cycles'] !== null ? ' · ' . (int)$p['cycles'] . ' cicli' : '' ?></span>
-        </div>
-        <div class="status-line">
-          <span><span class="dot <?= ($tp ?? 0) >= 80 ? 'warn' : 'ok' ?>"></span>Temperatura</span>
-          <span class="muted"><?= $tp !== null ? h($tp) . ' °C (massima)' : 'non disponibile' ?></span>
-        </div>
-        <div class="status-line">
-          <span><span class="dot <?= ($dk['used_pct'] ?? 0) >= 90 ? 'warn' : 'ok' ?>"></span>Disco</span>
-          <span class="muted"><?= $dk['used_pct'] !== null ? (int)$dk['used_pct'] . '% usato · ' . h($dk['free_gb']) . ' GB liberi' : 'non disponibile' ?></span>
-        </div>
-        <div class="status-line">
-          <span><span class="dot ok"></span>Memoria</span>
-          <span class="muted"><?= $mm['available_gb'] !== null ? h($mm['available_gb']) . ' GB liberi su ' . h($mm['total_gb']) : 'non disponibile' ?></span>
-        </div>
-        <div class="status-line">
-          <span><span class="dot ok"></span>Acceso da</span>
-          <span class="muted"><?= h(status_uptime_text((int)$st['uptime']['seconds'])) ?> · avviato <?= h(date('d/m H:i', (int)$st['uptime']['boot_at'])) ?></span>
-        </div>
-        <div class="status-line">
-          <span><span class="dot <?= $st['mail_worker']['ok'] ? 'ok' : 'warn' ?>"></span>Worker posta</span>
-          <span class="muted"><?= $st['mail_worker']['ok'] ? 'attivo' : 'non risponde' ?></span>
-        </div>
-        <div class="status-line">
-          <span><span class="dot <?= $st['tailscale'] ? 'ok' : 'warn' ?>"></span>Tailscale</span>
-          <span class="muted"><?= $st['tailscale'] ? 'connesso' : 'non connesso' ?></span>
-        </div>
-        <div class="status-line">
-          <span><span class="dot <?= $st['queue_old'] === 0 ? 'ok' : 'warn' ?>"></span>Coda in uscita</span>
-          <span class="muted"><?= $st['queue_old'] === 0 ? 'nessun invio bloccato' : (int)$st['queue_old'] . ' invii fermi da oltre un\'ora' ?></span>
-        </div>
-        <div class="status-line">
-          <span><span class="dot <?= $st['wifi']['up'] ? 'ok' : 'warn' ?>"></span>Wi-Fi</span>
-          <span class="muted"><?= $st['wifi']['iface'] === null ? 'nessuna interfaccia Wi-Fi' : ($st['wifi']['up'] ? 'connesso (' . h($st['wifi']['iface']) . ')' : 'caduto') ?></span>
-        </div>
-        <div class="status-line">
-          <span><span class="dot <?= $st['backup_last'] !== '' ? 'ok' : 'warn' ?>"></span>Backup</span>
-          <span class="muted"><?= $st['backup_last'] !== '' ? h($st['backup_last']) : 'nessun backup ancora' ?></span>
-        </div>
-        <?php foreach ($srv as $name => $up): ?>
-        <div class="status-line">
-          <span><span class="dot <?= $up ? 'ok' : 'warn' ?>"></span><?= h($name) ?></span>
-          <span class="muted"><?= $up ? 'attivo' : 'fermo' ?></span>
+        <?= status_sparkline($values, $color) ?>
+      </div>
+      <?php endforeach; ?>
+    </div>
+
+    <!-- Core della CPU: il colore va dal verde (libero) al rosso (saturo) -->
+    <?php if ($cpu): ?>
+    <div style="background:#020617;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;margin-bottom:14px">
+      <div style="color:#94a3b8;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px">
+        Core · totale <span style="color:<?= status_heat($cpuTotal) ?>"><?= $cpuTotal !== null ? h($cpuTotal) . '%' : '…' ?></span>
+        · load <?= h(implode(' / ', $cpu['load'])) ?>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px 12px">
+        <?php foreach ($cpu['cores'] as $i => $c): $col = status_heat($c); ?>
+        <div style="font-size:11px">
+          <div style="color:#94a3b8">C<?= (int)$i ?> <span style="color:<?= $col ?>"><?= $c !== null ? h($c) . '%' : '…' ?></span></div>
+          <div style="height:8px;border-radius:4px;background:#0f172a;overflow:hidden;box-shadow:inset 0 0 0 1px #1e293b">
+            <div style="height:100%;width:<?= $c !== null ? (float)$c : 0 ?>%;background:<?= $col ?>;box-shadow:0 0 8px <?= $col ?>"></div>
+          </div>
         </div>
         <?php endforeach; ?>
       </div>
-      <?php $cpu = $st['cpu'] ?? null; $procs = $st['procs'] ?? []; ?>
-      <?php if ($cpu): ?>
-      <div class="status-line" style="margin-top:12px">
-        <span><span class="dot <?= ($cpu['total'] ?? 0) >= 85 ? 'warn' : 'ok' ?>"></span>CPU</span>
-        <span class="muted"><?= $cpu['total'] !== null ? h($cpu['total']) . '% totale' : 'in misurazione' ?> · load <?= h(implode(' / ', $cpu['load'])) ?></span>
+    </div>
+    <?php endif; ?>
+
+    <!-- Processi: i più attivi, con colore per uso di CPU -->
+    <?php if ($procs): ?>
+    <div style="background:#020617;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:12px">
+      <div style="color:#94a3b8;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">Processi</div>
+      <div style="display:grid;grid-template-columns:70px 1fr 90px 90px;gap:4px 10px;color:#94a3b8;border-bottom:1px solid #1e293b;padding-bottom:4px;margin-bottom:4px">
+        <span>PID</span><span>nome · utente</span><span>CPU</span><span>RAM</span>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px;margin:8px 0">
-        <?php foreach ($cpu['cores'] as $i => $c): ?>
-        <div style="font-size:12px">
-          <div class="muted">core <?= (int)$i ?> · <?= $c !== null ? h($c) . '%' : '…' ?></div>
-          <div style="height:6px;border-radius:3px;background:#e5e7eb;overflow:hidden"><div style="height:100%;width:<?= $c !== null ? (float)$c : 0 ?>%;background:#2563eb"></div></div>
-        </div>
-        <?php endforeach; ?>
+      <?php foreach ($procs as $pr): $col = status_heat((float)$pr['cpu']); ?>
+      <div style="display:grid;grid-template-columns:70px 1fr 90px 90px;gap:4px 10px;padding:2px 0">
+        <span style="color:#64748b"><?= (int)$pr['pid'] ?></span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= h($pr['name']) ?> <span style="color:#64748b">· <?= h($pr['user']) ?></span></span>
+        <span style="color:<?= $col ?>;font-weight:700"><?= h($pr['cpu']) ?>%</span>
+        <span style="color:#e879f9"><?= h($pr['mem_mb']) ?> MB</span>
       </div>
-      <?php if ($procs): ?>
-      <div class="list" style="font-size:13px">
-        <?php foreach ($procs as $p): ?>
-        <div class="list-row" style="grid-template-columns: 70px 1fr 90px 90px">
-          <span class="muted"><?= (int)$p['pid'] ?></span>
-          <span><?= h($p['name']) ?> <span class="muted">· <?= h($p['user']) ?></span></span>
-          <span><?= h($p['cpu']) ?>% CPU</span>
-          <span class="muted"><?= h($p['mem_mb']) ?> MB</span>
-        </div>
-        <?php endforeach; ?>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+
+    <!-- Stato generale -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 24px;font-size:13px">
+      <div class="status-line">
+        <span><span class="dot <?= $p['ac'] === false ? 'warn' : 'ok' ?>"></span>Alimentazione</span>
+        <span class="muted"><?= $p['ac'] === true ? 'rete' : ($p['ac'] === false ? 'batteria' : 'non rilevata') ?><?= $p['battery_pct'] !== null ? ' · ' . (int)$p['battery_pct'] . '%' : '' ?></span>
       </div>
-      <?php endif; ?>
-      <?php endif; ?>
+      <div class="status-line">
+        <span><span class="dot <?= ($p['health_pct'] ?? 100) < 70 ? 'warn' : 'ok' ?>"></span>Salute batteria</span>
+        <span class="muted"><?= $p['health_pct'] !== null ? (int)$p['health_pct'] . '% della capacità originale' : 'non disponibile' ?><?= $p['cycles'] !== null ? ' · ' . (int)$p['cycles'] . ' cicli' : '' ?></span>
+      </div>
+      <div class="status-line">
+        <span><span class="dot <?= ($dk['used_pct'] ?? 0) >= 90 ? 'warn' : 'ok' ?>"></span>Disco</span>
+        <span class="muted"><?= $dk['used_pct'] !== null ? (int)$dk['used_pct'] . '% usato · ' . h($dk['free_gb']) . ' GB liberi' : 'non disponibile' ?></span>
+      </div>
+      <div class="status-line">
+        <span><span class="dot ok"></span>Memoria</span>
+        <span class="muted"><?= $mm['available_gb'] !== null ? h($mm['available_gb']) . ' GB liberi su ' . h($mm['total_gb']) : 'non disponibile' ?></span>
+      </div>
+      <div class="status-line">
+        <span><span class="dot ok"></span>Acceso da</span>
+        <span class="muted"><?= h(status_uptime_text((int)$st['uptime']['seconds'])) ?> · avviato <?= h(date('d/m H:i', (int)$st['uptime']['boot_at'])) ?></span>
+      </div>
+      <div class="status-line">
+        <span><span class="dot <?= $st['mail_worker']['ok'] ? 'ok' : 'warn' ?>"></span>Worker posta</span>
+        <span class="muted"><?= $st['mail_worker']['ok'] ? 'attivo' : 'non risponde' ?></span>
+      </div>
+      <div class="status-line">
+        <span><span class="dot <?= $st['tailscale'] ? 'ok' : 'warn' ?>"></span>Tailscale</span>
+        <span class="muted"><?= $st['tailscale'] ? 'connesso' : 'non connesso' ?></span>
+      </div>
+      <div class="status-line">
+        <span><span class="dot <?= $st['queue_old'] === 0 ? 'ok' : 'warn' ?>"></span>Coda in uscita</span>
+        <span class="muted"><?= $st['queue_old'] === 0 ? 'nessun invio bloccato' : (int)$st['queue_old'] . ' invii fermi da oltre un\'ora' ?></span>
+      </div>
+      <div class="status-line">
+        <span><span class="dot <?= $st['wifi']['up'] ? 'ok' : 'warn' ?>"></span>Wi-Fi</span>
+        <span class="muted"><?= $st['wifi']['iface'] === null ? 'nessuna interfaccia Wi-Fi' : ($st['wifi']['up'] ? 'connesso (' . h($st['wifi']['iface']) . ')' : 'caduto') ?></span>
+      </div>
+      <div class="status-line">
+        <span><span class="dot <?= $st['backup_last'] !== '' ? 'ok' : 'warn' ?>"></span>Backup</span>
+        <span class="muted"><?= $st['backup_last'] !== '' ? h($st['backup_last']) : 'nessun backup ancora' ?></span>
+      </div>
+      <?php foreach ($st['services'] as $name => $up): ?>
+      <div class="status-line">
+        <span><span class="dot <?= $up ? 'ok' : 'warn' ?>"></span><?= h($name) ?></span>
+        <span class="muted"><?= $up ? 'attivo' : 'fermo' ?></span>
+      </div>
+      <?php endforeach; ?>
+    </div>
     <?php endif; ?>
   </article>
