@@ -7,10 +7,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../lib/env.php';
 
-@chmod(dirname(getenv('DB_PATH') ?: '/var/lib/home/home.sqlite') . '/screen', 0750);
+@chmod(dirname(getenv('DB_PATH') ?: '/var/lib/home/home.sqlite') . '/screen', 02750);
 $base = getenv('DB_PATH') ? dirname((string)getenv('DB_PATH')) : '/var/lib/home';
 $dir = $base . '/screen';
-if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
+if (!is_dir($dir) && !mkdir($dir, 02750, true) && !is_dir($dir)) {
     fwrite(STDERR, "cartella screenshot non creabile\n");
     exit(1);
 }
