@@ -138,11 +138,22 @@ function llm_model_delete(string $name): void
             throw new RuntimeException("Il modello «$name» è in uso per " . ($purpose === 'chat' ? 'la chat' : 'le automazioni') . '. Scegline un altro prima.');
         }
     }
+    // Prima lo scarico dalla memoria (keep_alive 0), altrimenti resta caricato fino alla scadenza.
+    llm_http('POST', '/api/generate', ['model' => $name, 'keep_alive' => 0], 20);
     [$code, $body] = llm_http('DELETE', '/api/delete', ['model' => $name], 30);
     if ($code !== 200) {
         $err = $body ? json_decode($body, true) : null;
         throw new RuntimeException('Eliminazione non riuscita: ' . ($err['error'] ?? ('errore ' . $code)));
     }
+}
+
+// Scarica un modello dalla memoria senza eliminarlo (es. dopo un periodo di inattività).
+function llm_model_unload(string $name): void
+{
+    if (!llm_model_name_ok($name)) {
+        throw new RuntimeException('Nome modello non valido.');
+    }
+    llm_http('POST', '/api/generate', ['model' => $name, 'keep_alive' => 0], 20);
 }
 
 // Richiesta HTTP verso Ollama. Ritorna [codice, corpo] oppure [0, null] se non raggiungibile.
