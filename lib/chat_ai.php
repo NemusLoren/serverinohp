@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 // Chat AI: conversazioni salvate (come ChatGPT). Ogni chat ha un titolo, un modello e uno storico.
 // Il modello gira sul server (Ollama). Lo storico vive nel database: tabelle ai_chats e ai_messages.
+// Ogni risposta salva anche le statistiche di generazione (token, token/s, tempo).
 
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/llm_local.php';
@@ -24,8 +25,14 @@ function chat_ai_schema(): void
         chat_id INTEGER NOT NULL,
         role TEXT NOT NULL,
         content TEXT NOT NULL,
-        ts INTEGER NOT NULL
+        ts INTEGER NOT NULL,
+        meta TEXT NOT NULL DEFAULT \'\'
     )');
+    // Per le installazioni fatte prima della colonna statistiche.
+    $cols = array_column(db()->query('PRAGMA table_info(ai_messages)')->fetchAll(), 'name');
+    if (!in_array('meta', $cols, true)) {
+        db()->exec("ALTER TABLE ai_messages ADD COLUMN meta TEXT NOT NULL DEFAULT ''");
+    }
     db()->exec('CREATE INDEX IF NOT EXISTS idx_ai_messages_chat ON ai_messages(chat_id, id)');
 }
 
@@ -51,9 +58,14 @@ function chat_ai_get(int $id): ?array
     if (!$chat) {
         return null;
     }
-    $st = db()->prepare('SELECT role, content, ts FROM ai_messages WHERE chat_id = ? ORDER BY id');
+    $st = db()->prepare('SELECT role, content, ts, meta FROM ai_messages WHERE chat_id = ? ORDER BY id');
     $st->execute([$id]);
-    $chat['messages'] = $st->fetchAll();
+    $messages = [];
+    foreach ($st->fetchAll() as $m) {
+        $stats = $m['meta'] !== '' ? json_decode($m['meta'], true) : null;
+        $messages[] = ['role' => $m['role'], 'content' => $m['content'], 'ts' => $m['ts'], 'stats' => $stats];
+    }
+    $chat['messages'] = $messages;
     return $chat;
 }
 
@@ -77,8 +89,9 @@ function chat_ai_delete(int $id): void
     db()->prepare('DELETE FROM ai_chats WHERE id = ?')->execute([$id]);
 }
 
-// Manda un messaggio nella chat e salva domanda e risposta. Ritorna la risposta.
-function chat_ai_send(int $chatId, string $text): string
+// Manda un messaggio nella chat e salva domanda e risposta.
+// Ritorna ['answer' => testo, 'stats' => statistiche di generazione].
+function chat_ai_send(int $chatId, string $text): array
 {
     $text = trim($text);
     if ($text === '') {
@@ -109,13 +122,15 @@ function chat_ai_send(int $chatId, string $text): string
     $messages = array_merge([['role' => 'system', 'content' => $system]], $history, [['role' => 'user', 'content' => $text]]);
 
     $model = $chat['model'] !== '' ? $chat['model'] : llm_model_for('chat');
-    $answer = llm_chat($messages, $model);
+    $result = llm_chat_full($messages, $model);
+    $answer = $result['text'];
+    $stats = $result['stats'];
 
     $now = time();
-    $ins = db()->prepare('INSERT INTO ai_messages (chat_id, role, content, ts) VALUES (?, ?, ?, ?)');
-    $ins->execute([$chatId, 'user', $text, $now]);
-    $ins->execute([$chatId, 'assistant', $answer, $now]);
+    $ins = db()->prepare('INSERT INTO ai_messages (chat_id, role, content, ts, meta) VALUES (?, ?, ?, ?, ?)');
+    $ins->execute([$chatId, 'user', $text, $now, '']);
+    $ins->execute([$chatId, 'assistant', $answer, $now, json_encode($stats, JSON_UNESCAPED_UNICODE)]);
     $title = $chat['title'] !== '' ? $chat['title'] : mb_substr($text, 0, 50);
     db()->prepare('UPDATE ai_chats SET title = ?, updated_at = ? WHERE id = ?')->execute([$title, $now, $chatId]);
-    return $answer;
+    return ['answer' => $answer, 'stats' => $stats];
 }

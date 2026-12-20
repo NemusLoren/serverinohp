@@ -49,8 +49,15 @@ function llm_local_generate(string $system, string $user, bool $json, int $maxTo
 }
 
 // Conversazione con storico: messages = [['role'=>'system|user|assistant','content'=>...], ...].
-// Ritorna il testo della risposta; lancia RuntimeException con un motivo leggibile se fallisce.
+// Ritorna solo il testo della risposta; lancia RuntimeException con un motivo leggibile se fallisce.
 function llm_chat(array $messages, string $model, int $maxTokens = 600, int $timeout = 180): string
+{
+    return llm_chat_full($messages, $model, $maxTokens, $timeout)['text'];
+}
+
+// Come llm_chat, ma restituisce anche le statistiche di Ollama: ['text' => ..., 'stats' => [...]].
+// stats: token in ingresso e in uscita, velocità di generazione (token/s) e tempo totale in secondi.
+function llm_chat_full(array $messages, string $model, int $maxTokens = 600, int $timeout = 180): array
 {
     $payload = [
         'model' => $model,
@@ -71,7 +78,34 @@ function llm_chat(array $messages, string $model, int $maxTokens = 600, int $tim
     if ($text === '') {
         throw new RuntimeException('Il modello non ha prodotto una risposta.');
     }
-    return $text;
+    $evalCount = (int)($data['eval_count'] ?? 0);
+    $evalNs = (int)($data['eval_duration'] ?? 0);
+    $stats = [
+        'model' => $model,
+        'tokens_in' => (int)($data['prompt_eval_count'] ?? 0),
+        'tokens_out' => $evalCount,
+        'tps' => $evalNs > 0 ? round($evalCount / ($evalNs / 1e9), 1) : null,
+        'seconds' => round(((int)($data['total_duration'] ?? 0)) / 1e9, 1),
+    ];
+    return ['text' => $text, 'stats' => $stats];
+}
+
+// Modelli caricati in memoria adesso (quanta RAM occupano). Lista vuota se nessuno è caricato.
+function llm_loaded(): array
+{
+    [$code, $body] = llm_http('GET', '/api/ps', null, 5);
+    if ($body === null || $code !== 200) {
+        return [];
+    }
+    $data = json_decode($body, true);
+    $out = [];
+    foreach (($data['models'] ?? []) as $m) {
+        $out[] = [
+            'name' => (string)($m['name'] ?? ''),
+            'ram_gb' => round((float)($m['size'] ?? 0) / 1073741824, 2),
+        ];
+    }
+    return $out;
 }
 
 // Modelli installati: [['name', 'size_gb', 'modified']...]. Lancia eccezione se Ollama non risponde.

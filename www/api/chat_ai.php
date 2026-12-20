@@ -1,9 +1,10 @@
 <?php
 declare(strict_types=1);
 
-// API della Chat AI. GET ?action=list|get|models|pull_status. POST (JSON + X-CSRF) per tutte le modifiche.
+// API della Chat AI. GET ?action=list|get|models|meters. POST (JSON + X-CSRF) per tutte le modifiche.
 require __DIR__ . '/../../lib/web.php';
 require __DIR__ . '/../../lib/chat_ai.php';
+require __DIR__ . '/../../lib/status.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -41,6 +42,28 @@ function chat_models_payload(): array
     ];
 }
 
+// Lancette live: CPU, temperatura, memoria del sistema, carico, e RAM occupata dai modelli caricati.
+function chat_meters_payload(): array
+{
+    $st = json_decode(state_get('status_last', ''), true);
+    $st = is_array($st) ? $st : [];
+    $mem = $st['memory'] ?? [];
+    $memPct = ($mem['total_gb'] ?? 0) > 0
+        ? round((1 - ($mem['available_gb'] ?? 0) / $mem['total_gb']) * 100, 1)
+        : null;
+    return [
+        'at' => $st['at'] ?? null,
+        'cpu' => $st['cpu']['total'] ?? null,
+        'load' => $st['cpu']['load'][0] ?? null,
+        'cores' => count($st['cpu']['cores'] ?? []),
+        'temp' => $st['temps']['max'] ?? null,
+        'mem_pct' => $memPct,
+        'mem_total_gb' => $mem['total_gb'] ?? null,
+        'mem_free_gb' => $mem['available_gb'] ?? null,
+        'models_ram' => llm_loaded(),
+    ];
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $action = (string)($_GET['action'] ?? 'list');
     if ($action === 'list') {
@@ -55,6 +78,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     }
     if ($action === 'models' || $action === 'pull_status') {
         chat_reply(200, chat_models_payload());
+    }
+    if ($action === 'meters') {
+        chat_reply(200, chat_meters_payload());
     }
     chat_reply(400, ['error' => 'Azione non riconosciuta.']);
 }
@@ -78,8 +104,8 @@ try {
 
         case 'send':
             set_time_limit(200);
-            $answer = chat_ai_send((int)($in['chat_id'] ?? 0), (string)($in['message'] ?? ''));
-            chat_reply(200, ['answer' => $answer]);
+            $res = chat_ai_send((int)($in['chat_id'] ?? 0), (string)($in['message'] ?? ''));
+            chat_reply(200, $res);
             break;
 
         case 'rename':
