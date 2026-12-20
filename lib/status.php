@@ -139,6 +139,80 @@ function status_wifi(): array
     return ['iface' => null, 'up' => false];
 }
 
+// CPU per core, calcolata sulla differenza tra due campioni (il demone campiona ogni 5 secondi).
+// Il primo campione non ha confronto e restituisce null.
+function status_cpu(): array
+{
+    $cores = [];
+    $snap = [];
+    foreach (explode("\n", (string)status_file('/proc/stat')) as $line) {
+        if (!preg_match('/^(cpu\d*)\s+(.*)$/', $line, $m)) {
+            continue;
+        }
+        $f = array_map('intval', preg_split('/\s+/', trim($m[2])));
+        $idle = ($f[3] ?? 0) + ($f[4] ?? 0);
+        $total = array_sum(array_slice($f, 0, 8));
+        $snap[$m[1]] = [$total, $idle];
+    }
+    $prev = json_decode(state_get('cpu_prev', ''), true) ?: [];
+    state_set('cpu_prev', json_encode($snap));
+
+    $pct = [];
+    foreach ($snap as $name => [$total, $idle]) {
+        if (!isset($prev[$name])) {
+            $pct[$name] = null;
+            continue;
+        }
+        [$pt, $pi] = $prev[$name];
+        $dt = $total - $pt;
+        $pct[$name] = $dt > 0 ? round((1 - ($idle - $pi) / $dt) * 100, 1) : 0.0;
+    }
+    $total = array_shift($pct); // "cpu" è la riga complessiva
+    foreach ($pct as $name => $v) {
+        if ($name !== 'cpu') {
+            $cores[] = $v;
+        }
+    }
+    $load = array_map('floatval', array_slice(explode(' ', (string)status_file('/proc/loadavg')), 0, 3));
+    return ['total' => $total, 'cores' => $cores, 'load' => $load];
+}
+
+// Processi che consumano più CPU, con la percentuale tra due campioni (come htop).
+function status_procs(int $limit = 12): array
+{
+    $clk = 100; // CLK_TCK: 100 su Linux, tranne casi rari
+    $now = microtime(true);
+    $prev = json_decode(state_get('proc_prev', ''), true) ?: ['at' => 0, 'ticks' => []];
+    $ticks = [];
+    $rows = [];
+    foreach (glob('/proc/[0-9]*', GLOB_ONLYDIR) ?: [] as $dir) {
+        $pid = (int)basename($dir);
+        $stat = @file_get_contents("$dir/stat");
+        if ($stat === false || !preg_match('/\)\s(.*)$/', $stat, $m)) {
+            continue;
+        }
+        $f = explode(' ', $m[1]);
+        $t = (int)($f[11] ?? 0) + (int)($f[12] ?? 0);
+        $ticks[$pid] = $t;
+        $name = preg_match('/\((.*)\)/', $stat, $n) ? $n[1] : '?';
+        $rss = (int)(explode(' ', (string)status_file("$dir/statm"))[1] ?? 0) * 4096 / 1048576;
+        $uid = @fileowner($dir);
+        $user = $uid !== false ? (posix_getpwuid($uid)['name'] ?? (string)$uid) : '?';
+        $rows[] = ['pid' => $pid, 'user' => $user, 'name' => $name, 'mem_mb' => round($rss), 'ticks' => $t];
+    }
+    state_set('proc_prev', json_encode(['at' => $now, 'ticks' => $ticks]));
+
+    $dt = $now - (float)($prev['at'] ?? 0);
+    foreach ($rows as &$r) {
+        $pt = $prev['ticks'][$r['pid']] ?? null;
+        $r['cpu'] = ($pt === null || $dt <= 0) ? 0.0 : round(max(0, $r['ticks'] - $pt) / ($clk * $dt) * 100, 1);
+        unset($r['ticks']);
+    }
+    unset($r);
+    usort($rows, fn($a, $b) => $b['cpu'] <=> $a['cpu'] ?: $b['mem_mb'] <=> $a['mem_mb']);
+    return array_slice($rows, 0, $limit);
+}
+
 function status_collect(): array
 {
     $dbPath = getenv('DB_PATH') ?: '/var/lib/home/home.sqlite';
@@ -150,6 +224,8 @@ function status_collect(): array
         'disk' => status_disk(),
         'memory' => status_memory(),
         'uptime' => status_uptime(),
+        'cpu' => status_cpu(),
+        'procs' => status_procs(),
         'load' => (string)explode(' ', (string)status_file('/proc/loadavg'))[0],
         'services' => status_services(),
         'mail_worker' => status_mail_worker(),

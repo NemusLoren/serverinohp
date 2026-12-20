@@ -65,5 +65,32 @@
         </div>
         <?php endforeach; ?>
       </div>
+      <?php $cpu = $st['cpu'] ?? null; $procs = $st['procs'] ?? []; ?>
+      <?php if ($cpu): ?>
+      <div class="status-line" style="margin-top:12px">
+        <span><span class="dot <?= ($cpu['total'] ?? 0) >= 85 ? 'warn' : 'ok' ?>"></span>CPU</span>
+        <span class="muted"><?= $cpu['total'] !== null ? h($cpu['total']) . '% totale' : 'in misurazione' ?> · load <?= h(implode(' / ', $cpu['load'])) ?></span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px;margin:8px 0">
+        <?php foreach ($cpu['cores'] as $i => $c): ?>
+        <div style="font-size:12px">
+          <div class="muted">core <?= (int)$i ?> · <?= $c !== null ? h($c) . '%' : '…' ?></div>
+          <div style="height:6px;border-radius:3px;background:#e5e7eb;overflow:hidden"><div style="height:100%;width:<?= $c !== null ? (float)$c : 0 ?>%;background:#2563eb"></div></div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <?php if ($procs): ?>
+      <div class="list" style="font-size:13px">
+        <?php foreach ($procs as $p): ?>
+        <div class="list-row" style="grid-template-columns: 70px 1fr 90px 90px">
+          <span class="muted"><?= (int)$p['pid'] ?></span>
+          <span><?= h($p['name']) ?> <span class="muted">· <?= h($p['user']) ?></span></span>
+          <span><?= h($p['cpu']) ?>% CPU</span>
+          <span class="muted"><?= h($p['mem_mb']) ?> MB</span>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+      <?php endif; ?>
     <?php endif; ?>
   </article>
