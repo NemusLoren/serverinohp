@@ -10,6 +10,7 @@ require_once __DIR__ . '/../../lib/mcp.php';
 require_once __DIR__ . '/../../lib/followup.php';
 require_once __DIR__ . '/../../lib/todo_sync.php';
 require_once __DIR__ . '/../../lib/reply_assist.php';
+require_once __DIR__ . '/../../lib/backup.php';
 
 // Una sola istanza alla volta.
 $lockDir = getenv('XDG_RUNTIME_DIR') ?: sys_get_temp_dir();
@@ -68,6 +69,16 @@ while (true) {
     if (time() - $lastBeat >= 10) {
         heartbeat($thunderbirdOnline);
         $lastBeat = time();
+    }
+    // Backup del database una volta al giorno, dopo le 3 di notte. Se fallisce, avviso.
+    if ((int)date('G') >= 3 && state_get('backup_day', '') !== date('Y-m-d')) {
+        state_set('backup_day', date('Y-m-d'));
+        try {
+            backup_run();
+        } catch (Throwable $e) {
+            state_set('backup_last', date('d/m H:i') . ' · ERRORE');
+            status_alert('Backup fallito: ' . mb_substr($e->getMessage(), 0, 160));
+        }
     }
     if (time() - $lastCleanup >= 86400) {
         // Pulizia: job finiti da più di 30 giorni.
