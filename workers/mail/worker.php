@@ -26,9 +26,13 @@ db()->prepare("UPDATE mail_jobs SET status = 'error', error = 'worker_riavviato'
 // Apre Thunderbird se è chiuso. Lo lancia come unità systemd separata, così un riavvio del worker non lo chiude.
 function thunderbird_open(): array
 {
-    exec('pgrep -x thunderbird', $pids, $code);
+    // Thunderbird è già aperto se la sua unità systemd è attiva, oppure se il processo esiste.
+    // Il binario reale si chiama thunderbird-bin: un controllo solo su "thunderbird" lo perde.
+    exec('systemctl --user is-active --quiet serverino-thunderbird 2>/dev/null', $u, $unitCode);
+    exec('pgrep -x thunderbird-bin 2>/dev/null', $pids, $pCode);
+    $running = $unitCode === 0 || $pCode === 0;
     $started = false;
-    if ($code !== 0) {
+    if (!$running) {
         exec('systemd-run --user --collect --unit=serverino-thunderbird /usr/bin/thunderbird 2>&1', $out, $rc);
         if ($rc !== 0) {
             throw new RuntimeException('Impossibile avviare Thunderbird: ' . mb_substr(implode(' ', $out), 0, 200));
