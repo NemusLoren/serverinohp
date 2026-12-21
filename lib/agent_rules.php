@@ -31,7 +31,7 @@ function agent_rule_events(): void
 {
     $lead = max(1, min(240, (int)state_get('agent_event_lead', '15')));
     $now = time();
-    $st = db()->prepare('SELECT id, title, starts_at FROM events WHERE starts_at > ? AND starts_at <= ? ORDER BY starts_at');
+    $st = db()->prepare('SELECT id, title, starts_at FROM events WHERE all_day = 0 AND starts_at > ? AND starts_at <= ? ORDER BY starts_at');
     $st->execute([$now, $now + $lead * 60]);
     $done = json_decode(state_get('agent_ev_notified', '[]'), true);
     $done = array_values(array_filter(is_array($done) ? $done : [], fn($x) => (int)($x['at'] ?? 0) > $now - 86400));

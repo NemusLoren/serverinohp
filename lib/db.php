@@ -67,6 +67,13 @@ function db(): PDO
     if (!in_array('nickname', $cols, true)) {
         $pdo->exec("ALTER TABLE contacts ADD COLUMN nickname TEXT NOT NULL DEFAULT ''");
     }
+    // Eventi importati da calendario (.ics): colonne aggiunte dopo, sicuro anche su database esistenti.
+    $evCols = array_column($pdo->query('PRAGMA table_info(events)')->fetchAll(), 'name');
+    foreach (['uid' => "TEXT NOT NULL DEFAULT ''", 'source' => "TEXT NOT NULL DEFAULT 'manual'", 'ends_at' => 'INTEGER', 'all_day' => 'INTEGER NOT NULL DEFAULT 0', 'location' => "TEXT NOT NULL DEFAULT ''"] as $col => $def) {
+        if (!in_array($col, $evCols, true)) {
+            $pdo->exec("ALTER TABLE events ADD COLUMN $col $def");
+        }
+    }
     return $pdo;
 }
 

@@ -28,9 +28,17 @@ function briefing_day_label(int $ts): string
     return BRIEFING_DAYS[(int)date('w', $ts)] . ' ' . date('d/m', $ts);
 }
 
+// Riga di un evento: «10:30 Titolo (luogo)» oppure «tutto il giorno Titolo».
+function briefing_event_line(array $e): string
+{
+    $when = !empty($e['all_day']) ? 'tutto il giorno' : date('H:i', (int)$e['starts_at']);
+    $where = (string)($e['location'] ?? '') !== '' ? ' (' . $e['location'] . ')' : '';
+    return $when . ' ' . $e['title'] . $where;
+}
+
 function briefing_events(int $from, int $to): array
 {
-    $st = db()->prepare('SELECT title, starts_at FROM events WHERE starts_at >= ? AND starts_at < ? ORDER BY starts_at');
+    $st = db()->prepare('SELECT title, starts_at, all_day, location FROM events WHERE starts_at >= ? AND starts_at < ? ORDER BY all_day DESC, starts_at');
     $st->execute([$from, $to]);
     return $st->fetchAll();
 }
@@ -110,7 +118,7 @@ function briefing_build(string $kind): string
         $lines[] = '📅 Oggi';
         if ($ev) {
             foreach ($ev as $e) {
-                $lines[] = '• ' . date('H:i', (int)$e['starts_at']) . ' ' . $e['title'];
+                $lines[] = '• ' . briefing_event_line($e);
             }
         } else {
             $lines[] = '• nessun evento';
@@ -162,7 +170,7 @@ function briefing_build(string $kind): string
         $lines[] = '';
         $lines[] = '📅 Domani';
         foreach ($ev as $e) {
-            $lines[] = '• ' . date('H:i', (int)$e['starts_at']) . ' ' . $e['title'];
+            $lines[] = '• ' . briefing_event_line($e);
         }
         if ($tt) $lines[] = '• Task in scadenza: ' . briefing_list($tt);
         if (!$ev && !$tt) $lines[] = '• niente in programma';

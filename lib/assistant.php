@@ -102,7 +102,7 @@ function assistant_agenda(string $date): string
     $lines = ['📅 ' . ucfirst(assistant_day_text($date))];
     $ev = briefing_events($start, $start + 86400);
     foreach ($ev as $e) {
-        $lines[] = '• ' . date('H:i', (int)$e['starts_at']) . ' ' . $e['title'];
+        $lines[] = '• ' . briefing_event_line($e);
     }
     if (!$ev) {
         $lines[] = '• nessun evento';

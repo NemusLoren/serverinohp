@@ -10,6 +10,7 @@ $primary = [
     'chat' => ['chat_ai.php', 'Chat AI', 'ic-spark'],
 ];
 $more = [
+    'agenda' => ['agenda.php', 'Agenda', 'ic-calendar', 'Eventi e importazione calendario'],
     'scheduled' => ['scheduled.php', 'Programmati', 'ic-clock', 'Invii futuri e ricorrenze'],
     'contacts' => ['contacts.php', 'Contatti', 'ic-users', 'Rubrica e preferiti'],
     'agent' => ['agent.php', 'Agente', 'ic-bot', 'Cosa fa da solo, memoria e registro'],

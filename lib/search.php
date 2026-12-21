@@ -68,10 +68,10 @@ function search_all(string $q, int $limit = 8): array
         $out['messages'][] = ['title' => search_snip((string)$m['text'], $q), 'meta' => date('d/m H:i', (int)$m['ts']) . ' · ' . $m['channel'] . ' · ' . $who, 'url' => 'messages.php'];
     }
 
-    $st = $pdo->prepare("SELECT title, starts_at FROM events WHERE title LIKE ? ESCAPE '\\' ORDER BY starts_at DESC LIMIT $limit");
+    $st = $pdo->prepare("SELECT title, starts_at, all_day FROM events WHERE title LIKE ? ESCAPE '\\' ORDER BY starts_at DESC LIMIT $limit");
     $st->execute([$like]);
     foreach ($st->fetchAll() as $e) {
-        $out['events'][] = ['title' => $e['title'], 'meta' => date('d/m/Y H:i', (int)$e['starts_at']), 'url' => 'index.php'];
+        $out['events'][] = ['title' => $e['title'], 'meta' => !empty($e['all_day']) ? date('d/m/Y', (int)$e['starts_at']) . ' · tutto il giorno' : date('d/m/Y H:i', (int)$e['starts_at']), 'url' => 'agenda.php'];
     }
 
     $st = $pdo->prepare("SELECT channel, chat_id, text, send_at, status FROM outbox WHERE text LIKE ? ESCAPE '\\' ORDER BY send_at DESC LIMIT $limit");

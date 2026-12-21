@@ -159,13 +159,13 @@ if ($action === 'event_add') {
         $st = $pdo->prepare('INSERT INTO events (title, starts_at, created_at) VALUES (?, ?, ?)');
         $st->execute([$title, $ts, time()]);
     }
-    go('index.php');
+    go('agenda.php');
 }
 
 if ($action === 'event_delete') {
     $st = $pdo->prepare('DELETE FROM events WHERE id = ?');
     $st->execute([(int)($_POST['id'] ?? 0)]);
-    go('index.php');
+    go('agenda.php');
 }
 
 if ($action === 'briefing_save' || $action === 'briefing_test') {
@@ -223,6 +223,36 @@ if (str_starts_with($action, 'agent_')) {
     }
     $_SESSION['flash'] = ['ok' => $ok, 'msg' => $msg];
     go('agent.php');
+}
+
+if ($action === 'ics_import' || $action === 'ics_clear') {
+    require_once __DIR__ . '/../lib/ics.php';
+    require_once __DIR__ . '/../lib/agent.php';
+    try {
+        if ($action === 'ics_clear') {
+            $n = ics_clear_imported();
+            agent_log('calendario', 'ask', 'fatto', "Rimossi $n eventi importati", 'tu');
+            $_SESSION['flash'] = ['ok' => true, 'msg' => "Rimossi $n eventi importati."];
+        } else {
+            $f = $_FILES['ics'] ?? null;
+            if (!is_array($f) || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$f['tmp_name'])) {
+                throw new RuntimeException('Caricamento non riuscito: scegli un file .ics (massimo circa 1 MB).');
+            }
+            $raw = (string)file_get_contents((string)$f['tmp_name']);
+            $raw = preg_replace('/^\xEF\xBB\xBF/', '', $raw); // BOM
+            if (!mb_check_encoding($raw, 'UTF-8')) {
+                $raw = mb_convert_encoding($raw, 'UTF-8', 'Windows-1252');
+            }
+            $r = ics_import($raw);
+            agent_log('calendario', 'ask', 'fatto', 'Importati ' . $r['events'] . ' eventi da file .ics', 'tu');
+            $_SESSION['flash'] = ['ok' => true, 'msg' => 'Importati ' . $r['events'] . ' eventi'
+                . ($r['events'] > 0 ? ' dal ' . date('d/m', $r['from']) . ' al ' . date('d/m/Y', $r['to']) : '')
+                . ($r['skipped'] > 0 ? ' (' . $r['skipped'] . ' annullati saltati)' : '') . '.'];
+        }
+    } catch (Throwable $e) {
+        $_SESSION['flash'] = ['ok' => false, 'msg' => $e->getMessage()];
+    }
+    go('agenda.php');
 }
 
 if ($action === 'bedrock_save') {
