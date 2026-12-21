@@ -10,6 +10,7 @@ require_once __DIR__ . '/../../lib/briefing.php';
 require_once __DIR__ . '/../../lib/vnc.php';
 require_once __DIR__ . '/../../lib/agent_rules.php';
 require_once __DIR__ . '/../../lib/selfheal.php';
+require_once __DIR__ . '/../../lib/bedrock.php';
 
 // Una sola istanza alla volta.
 $lockDir = getenv('XDG_RUNTIME_DIR') ?: sys_get_temp_dir();
@@ -39,6 +40,15 @@ while (true) {
         heal_tick(); // auto-riparazione dei servizi
     } catch (Throwable $e) {
         error_log('heal: ' . $e->getMessage());
+    }
+    try {
+        // Rinnovo l'elenco dei modelli Bedrock ogni 50 minuti, così Impostazioni non aspetta mai AWS.
+        if (time() - (int)state_get('bedrock_models_warm_at', '0') > 3000 && bedrock_key_present()) {
+            state_set('bedrock_models_warm_at', (string)time());
+            bedrock_models((string)state_get('bedrock_region', 'eu-central-1'), true);
+        }
+    } catch (Throwable $e) {
+        error_log('modelli: ' . $e->getMessage());
     }
     try {
         vnc_tick(); // controllo remoto a richiesta, con spegnimento automatico
