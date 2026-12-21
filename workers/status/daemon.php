@@ -8,6 +8,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../lib/status.php';
 require_once __DIR__ . '/../../lib/briefing.php';
 require_once __DIR__ . '/../../lib/vnc.php';
+require_once __DIR__ . '/../../lib/agent_rules.php';
+require_once __DIR__ . '/../../lib/selfheal.php';
 
 // Una sola istanza alla volta.
 $lockDir = getenv('XDG_RUNTIME_DIR') ?: sys_get_temp_dir();
@@ -27,6 +29,16 @@ while (true) {
         briefing_tick(); // riepiloghi del mattino e della sera
     } catch (Throwable $e) {
         error_log('briefing: ' . $e->getMessage());
+    }
+    try {
+        agent_tick(); // iniziativa: promemoria eventi, messaggi dei preferiti, mail urgenti
+    } catch (Throwable $e) {
+        error_log('agent: ' . $e->getMessage());
+    }
+    try {
+        heal_tick(); // auto-riparazione dei servizi
+    } catch (Throwable $e) {
+        error_log('heal: ' . $e->getMessage());
     }
     try {
         vnc_tick(); // controllo remoto a richiesta, con spegnimento automatico

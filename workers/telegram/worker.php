@@ -89,7 +89,13 @@ while (true) {
                         $reply = fav_handle_command($said);
                         if ($reply === null && in_array($norm, ['sì', 'si', 'sí', 'ok', 'conferma', 'va bene', 'yes', 'no', 'annulla', 'annullo', 'stop'], true)) {
                             // La conferma vale per la prima azione in attesa: assistente (task, eventi), poi invio messaggi.
-                            $reply = assistant_confirm($norm) ?? nl_confirm($norm);
+                            $reply = assistant_confirm($norm);
+                            if ($reply === null) {
+                                $reply = nl_confirm($norm);
+                                if ($reply !== null && in_array($norm, ['sì', 'si', 'sí', 'ok', 'conferma', 'va bene', 'yes'], true)) {
+                                    agent_log('invio_messaggio', 'ask', 'fatto', mb_substr($reply, 0, 200), 'tu (conferma)');
+                                }
+                            }
                         }
                         $reply ??= assistant_handle($said);
                         $reply ??= nl_handle($said);

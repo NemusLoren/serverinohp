@@ -12,6 +12,7 @@ $primary = [
 $more = [
     'scheduled' => ['scheduled.php', 'Programmati', 'ic-clock', 'Invii futuri e ricorrenze'],
     'contacts' => ['contacts.php', 'Contatti', 'ic-users', 'Rubrica e preferiti'],
+    'agent' => ['agent.php', 'Agente', 'ic-bot', 'Cosa fa da solo, memoria e registro'],
     'settings' => ['settings.php', 'Impostazioni', 'ic-settings', 'Modelli, e-mail, WhatsApp, dati'],
 ];
 $inMore = isset($more[$active]);

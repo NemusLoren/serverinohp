@@ -1,0 +1,7 @@
+# Permette all'auto-riparazione (utente leandro) di riavviare SOLO questi quattro servizi, senza password.
+# Nessun altro comando, nessun altro argomento: la riga elenca i comandi esatti.
+# Installazione (come amministratore, verifica prima la sintassi):
+#   sudo cp deploy/sudoers/serverino-heal /etc/sudoers.d/serverino-heal
+#   sudo chmod 440 /etc/sudoers.d/serverino-heal
+#   sudo visudo -cf /etc/sudoers.d/serverino-heal
+leandro ALL=(root) NOPASSWD: /usr/bin/systemctl restart telegram-worker, /usr/bin/systemctl restart whatsapp-worker, /usr/bin/systemctl restart nginx, /usr/bin/systemctl restart php8.3-fpm

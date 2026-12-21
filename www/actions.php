@@ -186,6 +186,45 @@ if ($action === 'briefing_save' || $action === 'briefing_test') {
     go('settings.php#riepiloghi');
 }
 
+if (str_starts_with($action, 'agent_')) {
+    require_once __DIR__ . '/../lib/agent.php';
+    $ok = true;
+    $msg = 'Salvato.';
+    if ($action === 'agent_save') {
+        foreach (array_keys(AGENT_RULES) as $rule) {
+            agent_rule_set($rule, isset($_POST['rule'][$rule]));
+        }
+        state_set('agent_event_lead', (string)max(1, min(240, (int)($_POST['lead'] ?? 15))));
+        $from = trim((string)($_POST['quiet_from'] ?? ''));
+        $to = trim((string)($_POST['quiet_to'] ?? ''));
+        $okTime = fn($t) => (bool)preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t);
+        state_set('agent_quiet', $okTime($from) && $okTime($to) ? $from . '-' . $to : '');
+        agent_log('regole', 'notify', 'fatto', 'Regole dell\'agente aggiornate', 'tu');
+        $msg = 'Regole salvate.';
+    } elseif ($action === 'agent_memory_add') {
+        try {
+            $kind = ($_POST['kind'] ?? '') === 'vip' ? 'vip' : 'fact';
+            agent_remember($kind, (string)($_POST['text'] ?? ''));
+            agent_log('memoria', 'notify', 'fatto', 'Ricordato: ' . mb_substr((string)$_POST['text'], 0, 100), 'tu');
+            $msg = 'Ricordato.';
+        } catch (Throwable $e) {
+            $ok = false;
+            $msg = $e->getMessage();
+        }
+    } elseif ($action === 'agent_memory_delete') {
+        agent_forget((int)($_POST['id'] ?? 0));
+        agent_log('memoria', 'notify', 'fatto', 'Voce di memoria rimossa', 'tu');
+        $msg = 'Dimenticato.';
+    } elseif ($action === 'agent_heal_pause') {
+        $pause = ($_POST['mode'] ?? '') === 'pause';
+        state_set('heal_pause_until', $pause ? (string)(time() + 3600) : '0');
+        agent_log('riparazione', 'notify', 'fatto', $pause ? 'Auto-riparazione in pausa per 1 ora' : 'Auto-riparazione ripresa', 'tu');
+        $msg = $pause ? 'Auto-riparazione in pausa per 1 ora.' : 'Auto-riparazione ripresa.';
+    }
+    $_SESSION['flash'] = ['ok' => $ok, 'msg' => $msg];
+    go('agent.php');
+}
+
 if ($action === 'bedrock_save') {
     $region = (string)($_POST['region'] ?? '');
     $model = trim((string)($_POST['model'] ?? ''));

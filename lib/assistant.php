@@ -11,6 +11,7 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/todo_data.php';
 require_once __DIR__ . '/briefing.php';
 require_once __DIR__ . '/search.php';
+require_once __DIR__ . '/agent.php';
 
 const ASSISTANT_PENDING_TTL = 600;
 
@@ -25,6 +26,10 @@ function assistant_help(): string
         . "• cerca <testo>: task, contatti, messaggi, eventi\n"
         . "• stato: come sta il server\n"
         . "• riepilogo / riepilogo sera\n"
+        . "• ricorda <frase>, cosa ricordi, dimentica <numero>\n"
+        . "• importante <nome> / non importante <nome>: ti avviso quando scrive\n"
+        . "• registro: le ultime azioni che ho fatto da solo\n"
+        . "• pausa riparazioni / riprendi riparazioni\n"
         . "Per inviare un messaggio scrivimi cosa e a chi, come prima.";
 }
 
@@ -256,6 +261,7 @@ function assistant_confirm(string $answer): ?string
     $a = rtrim(mb_strtolower(trim($answer)), '!. ');
     if (in_array($a, ['no', 'annulla', 'annullo', 'stop'], true)) {
         state_set('as_pending', '');
+        agent_log('conferma', 'ask', 'rifiutato', 'Azione annullata da te: ' . (string)($p['title'] ?? ''), 'tu');
         return 'Annullato, non ho cambiato niente.';
     }
     if (!in_array($a, ['sì', 'si', 'sí', 'ok', 'conferma', 'va bene', 'yes'], true)) {
@@ -264,11 +270,13 @@ function assistant_confirm(string $answer): ?string
     state_set('as_pending', '');
     if (($p['type'] ?? '') === 'task') {
         $r = todo_add_task((string)$p['title'], (string)($p['due'] ?? ''), (string)($p['priority'] ?? 'medium'));
+        agent_log('nuovo_task', 'ask', 'fatto', 'Task aggiunto: ' . $p['title'], 'tu (conferma)');
         return 'Fatto: task aggiunto in «' . $r['list'] . '». Lo trovi nella pagina Todo.';
     }
     if (($p['type'] ?? '') === 'event') {
         db()->prepare('INSERT INTO events (title, starts_at, created_at) VALUES (?, ?, ?)')
             ->execute([(string)$p['title'], (int)$p['ts'], time()]);
+        agent_log('nuovo_evento', 'ask', 'fatto', 'Evento aggiunto: ' . $p['title'], 'tu (conferma)');
         return 'Fatto: evento aggiunto.';
     }
     return null;
@@ -300,6 +308,58 @@ function assistant_handle(string $text): ?string
     if (preg_match('/^(?:agenda|giornata|programma)?\s*(oggi|domani|dopodomani)?(?:\s+(.+))?$/u', $n, $m) && (str_starts_with($n, 'agenda') || in_array($n, ['oggi', 'domani', 'dopodomani'], true))) {
         $d = !empty($m[1]) ? assistant_date($m[1]) : assistant_date((string)($m[2] ?? ''));
         return assistant_agenda($d['date'] ?? date('Y-m-d'));
+    }
+    if (preg_match('/^ricorda(?:\s+che)?\s+(.+)$/iu', $t, $m)) {
+        $id = agent_remember('fact', $m[1]);
+        agent_log('memoria', 'notify', 'fatto', 'Ricordato: ' . $m[1], 'tu');
+        return "Ricordato (n. $id). Con «cosa ricordi» li vedi tutti, con «dimentica {$id}» lo tolgo.";
+    }
+    if (in_array($n, ['cosa ricordi', 'memoria', 'cosa sai di me', 'che cosa ricordi'], true)) {
+        $mem = agent_memories();
+        if (!$mem) {
+            return 'Per ora non ricordo niente. Scrivi «ricorda Ste è mio fratello» per insegnarmi qualcosa.';
+        }
+        $lines = ['🧠 Ricordo:'];
+        foreach ($mem as $x) {
+            $lines[] = '• ' . $x['id'] . '. ' . ($x['kind'] === 'vip' ? 'persona importante: ' : '') . $x['text'];
+        }
+        return implode("\n", $lines);
+    }
+    if (preg_match('/^dimentica\s+(?:n\.?\s*)?(\d+)$/u', $n, $m)) {
+        $ok = agent_forget((int)$m[1]);
+        if ($ok) {
+            agent_log('memoria', 'notify', 'fatto', 'Dimenticato n. ' . $m[1], 'tu');
+        }
+        return $ok ? 'Fatto, l\'ho dimenticato.' : 'Non trovo quel numero. Scrivi «cosa ricordi».';
+    }
+    if (preg_match('/^non importante\s+(.+)$/iu', $t, $m)) {
+        $ok = agent_forget_vip($m[1]);
+        return $ok ? "Ok, {$m[1]} non è più tra le persone importanti." : "Non avevo {$m[1]} tra le persone importanti.";
+    }
+    if (preg_match('/^importante\s+(.+)$/iu', $t, $m)) {
+        agent_remember('vip', $m[1]);
+        agent_log('memoria', 'notify', 'fatto', 'Persona importante: ' . $m[1], 'tu');
+        return "Ok, ti avviso quando scrive {$m[1]} (se è tra i tuoi contatti).";
+    }
+    if (in_array($n, ['registro', 'cosa hai fatto', 'log', 'azioni'], true)) {
+        $rows = agent_log_recent(8);
+        if (!$rows) {
+            return 'Il registro è vuoto: finora non ho fatto niente da solo.';
+        }
+        $lines = ['📋 Ultime azioni'];
+        foreach ($rows as $r) {
+            $lines[] = '• ' . date('d/m H:i', (int)$r['ts']) . ' — ' . $r['summary'];
+        }
+        return implode("\n", $lines);
+    }
+    if ($n === 'pausa riparazioni') {
+        state_set('heal_pause_until', (string)(time() + 3600));
+        agent_log('riparazione', 'notify', 'fatto', 'Auto-riparazione in pausa per 1 ora', 'tu');
+        return 'Auto-riparazione in pausa per 1 ora. Scrivi «riprendi riparazioni» per riattivarla prima.';
+    }
+    if ($n === 'riprendi riparazioni') {
+        state_set('heal_pause_until', '0');
+        return 'Auto-riparazione di nuovo attiva.';
     }
     if (preg_match('/^(?:cerca|trova)\s+(.+)$/iu', $t, $m)) {
         return assistant_search_text(trim($m[1]));

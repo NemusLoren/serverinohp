@@ -119,6 +119,11 @@ function chat_ai_send(int $chatId, string $text): array
 
     $system = 'Sei l\'assistente personale di Leandro, sul suo server domestico. Rispondi in italiano, chiaro e utile. '
         . 'Non puoi eseguire comandi né inviare messaggi. Se non sai una cosa, dillo.';
+    require_once __DIR__ . '/agent.php';
+    $memory = agent_memory_context();
+    if ($memory !== '') {
+        $system .= "\nCose che sai di Leandro (usale solo se servono):\n" . $memory;
+    }
     $messages = array_merge([['role' => 'system', 'content' => $system]], $history, [['role' => 'user', 'content' => $text]]);
 
     $model = $chat['model'] !== '' ? $chat['model'] : llm_model_for('chat');
