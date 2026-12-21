@@ -63,9 +63,17 @@ function bedrock_call(string $url, ?array $body = null): array
 
 // Modelli di testo disponibili nella regione, più i profili di inferenza
 // (per molti modelli, in Europa, il profilo "eu." è l'unico che funziona davvero).
-function bedrock_models(string $region): array
+// Elenco dei modelli: si chiede ad AWS al massimo una volta all'ora per regione (era ~1 s a ogni apertura di Impostazioni).
+function bedrock_models(string $region, bool $refresh = false): array
 {
     bedrock_assert_region($region);
+    $key = 'bedrock_models_' . $region;
+    if (!$refresh) {
+        $cached = json_decode(state_get($key, ''), true);
+        if (is_array($cached) && time() - (int)($cached['at'] ?? 0) < 3600 && is_array($cached['models'] ?? null)) {
+            return $cached['models'];
+        }
+    }
     $out = [];
 
     $profiles = bedrock_call("https://bedrock.$region.amazonaws.com/inference-profiles?maxResults=1000");
@@ -89,6 +97,7 @@ function bedrock_models(string $region): array
     }
 
     usort($out, fn($a, $b) => strcasecmp($a['name'], $b['name']));
+    state_set($key, json_encode(['at' => time(), 'models' => $out], JSON_UNESCAPED_UNICODE));
     return $out;
 }
 

@@ -67,6 +67,19 @@ function db(): PDO
     if (!in_array('nickname', $cols, true)) {
         $pdo->exec("ALTER TABLE contacts ADD COLUMN nickname TEXT NOT NULL DEFAULT ''");
     }
+    // Messaggi: id esterno (per non duplicare quando WhatsApp rimanda la cronologia) e indice per le conversazioni.
+    $msgCols = array_column($pdo->query('PRAGMA table_info(messages)')->fetchAll(), 'name');
+    if (!in_array('ext_id', $msgCols, true)) {
+        $pdo->exec('ALTER TABLE messages ADD COLUMN ext_id TEXT');
+    }
+    $pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_ext ON messages(channel, ext_id) WHERE ext_id IS NOT NULL');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(channel, chat_id, ts)');
+    // Contatti: nome come salvato nella rubrica del telefono (wa_name) e nome scelto da chi scrive (push_name).
+    foreach (['wa_name', 'push_name'] as $col) {
+        if (!in_array($col, $cols, true)) {
+            $pdo->exec("ALTER TABLE contacts ADD COLUMN $col TEXT NOT NULL DEFAULT ''");
+        }
+    }
     // Eventi importati da calendario (.ics): colonne aggiunte dopo, sicuro anche su database esistenti.
     $evCols = array_column($pdo->query('PRAGMA table_info(events)')->fetchAll(), 'name');
     foreach (['uid' => "TEXT NOT NULL DEFAULT ''", 'source' => "TEXT NOT NULL DEFAULT 'manual'", 'ends_at' => 'INTEGER', 'all_day' => 'INTEGER NOT NULL DEFAULT 0', 'location' => "TEXT NOT NULL DEFAULT ''"] as $col => $def) {

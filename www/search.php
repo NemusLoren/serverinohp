@@ -78,7 +78,7 @@ require __DIR__ . '/partials/page_top.php';
       if (!res.ok) throw new Error(body.error || 'Richiesta non accettata.');
       var t0 = Date.now();
       while (Date.now() - t0 < 40000) {
-        await new Promise(function (r) { setTimeout(r, 900); });
+        await new Promise(function (r) { setTimeout(r, 400); });
         var job = await (await fetch('api/mail.php?action=job&id=' + body.job_id)).json();
         if (job.status === 'done') return (job.result && job.result.messages) || [];
         if (job.status === 'error') throw new Error(job.error === 'thunderbird_offline' ? 'Thunderbird sul server non è aperto.' : (job.error || 'Errore.'));

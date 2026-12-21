@@ -22,6 +22,21 @@ if ($preselect > 0) {
 require __DIR__ . '/partials/head.php';
 require __DIR__ . '/partials/page_top.php';
 ?>
+<?php if (isset($_GET['amb']) || isset($_GET['nf'])):
+  require_once __DIR__ . '/../lib/names.php';
+  $cands = names_search((string)($_GET['r'] ?? ''), 6);
+?>
+  <div class="widget">
+    <p style="margin:0"><?= isset($_GET['amb']) ? 'Ci sono più contatti simili a «' . h($_GET['r'] ?? '') . '». Quale intendi?' : 'Non trovo «' . h($_GET['r'] ?? '') . '» in rubrica.' ?></p>
+    <?php if ($cands): ?>
+    <div class="sched-chips" style="display:flex;flex-wrap:wrap;gap:8px">
+      <?php foreach ($cands as $c): ?>
+        <a class="btn btn-ghost btn-sm" href="compose.php?contact=<?= (int)$c['id'] ?>"><?= h(names_label($c)) ?></a>
+      <?php endforeach; ?>
+    </div>
+    <?php else: ?><p class="muted" style="margin:0">Prova con un altro nome (anche parziale), oppure scrivi il numero.</p><?php endif; ?>
+  </div>
+<?php endif; ?>
 <?php if (isset($_GET['err'])): ?><p class="flash-err">Dati non validi: controlla il destinatario, il testo (max 4000 caratteri) e la data.</p><?php endif; ?>
 <form class="form-stack" method="post" action="actions.php">
   <input type="hidden" name="action" value="queue">

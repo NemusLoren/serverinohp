@@ -12,6 +12,7 @@ require_once __DIR__ . '/todo_data.php';
 require_once __DIR__ . '/briefing.php';
 require_once __DIR__ . '/search.php';
 require_once __DIR__ . '/agent.php';
+require_once __DIR__ . '/schedule_nl.php';
 
 const ASSISTANT_PENDING_TTL = 600;
 
@@ -289,6 +290,16 @@ function assistant_handle(string $text): ?string
     $n = rtrim(mb_strtolower($t), '?!. ');
     if ($n === '') {
         return null;
+    }
+    // Risposta «1», «2»… a una domanda «quale contatto intendi?»: riprendo il comando di prima con la scelta.
+    if (preg_match('/^[1-5]$/', $n)) {
+        $pick = json_decode(state_get('as_pick', ''), true);
+        if (is_array($pick) && (int)($pick['exp'] ?? 0) > time() && isset($pick['options'][(int)$n - 1])) {
+            $c = $pick['options'][(int)$n - 1];
+            state_set('as_pick', '');
+            state_set('nl_force', json_encode(['q' => names_norm((string)$pick['query']), 'channel' => $c['channel'], 'address' => $c['address'], 'name' => $c['name'], 'exp' => time() + 120], JSON_UNESCAPED_UNICODE));
+            return nl_handle((string)$pick['text']);
+        }
     }
     if (in_array($n, ['aiuto', 'help', 'comandi', 'cosa sai fare', '/help', '/start'], true)) {
         return assistant_help();

@@ -36,12 +36,20 @@ if ($action === 'queue') {
     $text = trim((string)($_POST['text'] ?? ''));
     $when = trim((string)($_POST['send_at'] ?? ''));
 
-    // Se il destinatario è il nome di un contatto, canale e indirizzo vengono dalla rubrica.
-    $st = $pdo->prepare('SELECT channel, address FROM contacts WHERE LOWER(name) = LOWER(?) ORDER BY id LIMIT 1');
-    $st->execute([$chat]);
-    if ($c = $st->fetch()) {
-        $channel = $c['channel'];
-        $chat = $c['address'];
+    // Se il destinatario è un nome (anche parziale o con un refuso), canale e indirizzo vengono dalla rubrica.
+    // Un numero o un identificatore si usa così com'è.
+    $looksLikeId = (bool)preg_match('/\d{5,}|@/', $chat);
+    if (!$looksLikeId && $chat !== '') {
+        require_once __DIR__ . '/../lib/names.php';
+        $r = names_resolve($chat);
+        if (isset($r['unique'])) {
+            $channel = $r['unique']['channel'];
+            $chat = $r['unique']['address'];
+        } elseif (isset($r['candidates'])) {
+            go('compose.php?amb=1&r=' . urlencode((string)($_POST['recipient'] ?? '')));
+        } else {
+            go('compose.php?nf=1&r=' . urlencode((string)($_POST['recipient'] ?? '')));
+        }
     }
     $chat = normalize_address($channel, $chat);
 

@@ -28,7 +28,7 @@ $models = [];
 $modelsErr = '';
 if ($keyOk) {
     try {
-        $models = bedrock_models($viewRegion);
+        $models = bedrock_models($viewRegion, isset($_GET['refresh']));
     } catch (Throwable $e) {
         $modelsErr = $e->getMessage();
     }
@@ -94,7 +94,7 @@ $ownerSet = trim((string)(env_get('TELEGRAM_OWNER_CHAT_ID', '') ?? '')) !== '';
         <?php endforeach; ?>
       </select>
     </label>
-    <button class="btn btn-secondary" type="submit">Carica modelli</button>
+    <button class="btn btn-secondary" type="submit" name="refresh" value="1">Carica modelli</button>
   </form>
 
   <?php if ($modelsErr): ?>

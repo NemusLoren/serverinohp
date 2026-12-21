@@ -24,7 +24,7 @@
     if (!res.ok) throw new Error(body.error || 'Richiesta non accettata.');
     const started = Date.now();
     while (Date.now() - started < timeoutMs) {
-      await new Promise((r) => setTimeout(r, 900));
+      await new Promise((r) => setTimeout(r, 400));
       const jr = await fetch(`api/mail.php?action=job&id=${body.job_id}`);
       const job = await jr.json();
       if (job.status === 'done') return job.result || {};
@@ -473,7 +473,7 @@
   });
 
   loadHealth();
-  setInterval(loadHealth, 15000);
+  setInterval(function () { if (!document.hidden) loadHealth(); }, 15000);
   loadFolders();
   loadSavedPrio();
   loadList();

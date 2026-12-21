@@ -1,0 +1,7 @@
+# Da aggiungere nel blocco «server» di /etc/nginx/sites-available/home, subito prima di «location ~ \.php$ {».
+# I file in /assets/ hanno la data di modifica nell'indirizzo (?v=…): si possono tenere in cache a lungo.
+    location /assets/ {
+        try_files $uri =404;
+        expires 30d;
+        add_header Cache-Control "public, max-age=2592000, immutable";
+    }

@@ -13,9 +13,9 @@ $pdo = db();
 // Recupero dei contatti già presenti nei messaggi ricevuti prima della rubrica automatica.
 $pdo->exec("INSERT OR IGNORE INTO contacts (name, channel, address)
             SELECT COALESCE(MAX(sender), chat_id), channel, chat_id FROM messages
-            WHERE direction = 'in' GROUP BY channel, chat_id");
+            WHERE direction = 'in' AND chat_id NOT LIKE '%@g.us' GROUP BY channel, chat_id");
 
-$contacts = $pdo->query('SELECT id, name, nickname, favorite, channel, address FROM contacts ORDER BY favorite DESC, name COLLATE NOCASE')->fetchAll();
+$contacts = $pdo->query('SELECT id, name, nickname, wa_name, push_name, favorite, channel, address FROM contacts ORDER BY favorite DESC, name COLLATE NOCASE')->fetchAll();
 
 // Chat che hanno già scritto e non sono ancora in rubrica.
 $recent = $pdo->query(
@@ -71,7 +71,11 @@ require __DIR__ . '/partials/page_top.php';
         <button class="btn btn-ghost btn-sm" type="submit" title="Preferito"><?= (int)$c['favorite'] === 1 ? '★' : '☆' ?></button>
       </form>
     </td>
-    <td><?= h($c['name']) ?></td>
+    <td><?= h($c['name']) ?>
+      <?php $alts = array_filter(array_unique([$c['wa_name'], $c['push_name']]), fn($x) => $x !== '' && $x !== $c['name']); ?>
+      <?php if ($alts): ?><br><span class="muted" style="font-size:12px"><?= h(implode(' · ', $alts)) ?></span><?php endif; ?>
+      <?php if (str_ends_with($c['address'], '@g.us')): ?><br><span class="muted" style="font-size:12px">gruppo</span><?php endif; ?>
+    </td>
     <td>
       <form method="post" action="actions.php" style="display:flex;gap:4px">
         <input type="hidden" name="action" value="contact_nickname">

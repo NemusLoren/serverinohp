@@ -2,8 +2,12 @@
 declare(strict_types=1);
 
 // Legge /etc/home-dashboard/env (KEY=valore, una per riga). Il file sta fuori dal repo.
-function load_env(string $path = '/etc/home-dashboard/env'): array
+function load_env(string $path = ''): array
 {
+    // Percorso predefinito del file di configurazione; HOME_ENV_FILE serve solo per le prove in locale.
+    if ($path === '') {
+        $path = (string)(getenv('HOME_ENV_FILE') ?: '/etc/home-dashboard/env');
+    }
     static $env = null;
     if ($env !== null) {
         return $env;

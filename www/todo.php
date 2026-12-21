@@ -12,8 +12,8 @@ $active = 'todo';
 include __DIR__ . '/partials/head_top.html';
 ?>
   <meta name="csrf" content="<?= h(csrf()) ?>" />
-  <link rel="stylesheet" href="assets/app.css" />
-  <link rel="stylesheet" href="assets/home.css" />
+  <link rel="stylesheet" href="<?= h(asset('assets/app.css')) ?>" />
+  <link rel="stylesheet" href="<?= h(asset('assets/home.css')) ?>" />
 </head>
 <body class="todo-page">
 <?php require __DIR__ . '/partials/page_top.php'; ?>
@@ -21,6 +21,6 @@ include __DIR__ . '/partials/head_top.html';
 <?php include __DIR__ . '/partials/todo_body.html'; ?>
 </div>
 <?php require __DIR__ . '/partials/page_bottom.php'; ?>
-<script src="assets/todo.js"></script>
+<script src="<?= h(asset('assets/todo.js')) ?>"></script>
 </body>
 </html>

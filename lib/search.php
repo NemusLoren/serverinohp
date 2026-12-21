@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/todo_data.php';
+require_once __DIR__ . '/names.php';
 
 function search_like(string $q): string
 {
@@ -55,10 +56,8 @@ function search_all(string $q, int $limit = 8): array
         }
     }
 
-    $st = $pdo->prepare("SELECT name, nickname, channel, address FROM contacts WHERE name LIKE ? ESCAPE '\\' OR nickname LIKE ? ESCAPE '\\' OR address LIKE ? ESCAPE '\\' ORDER BY favorite DESC, name LIMIT $limit");
-    $st->execute([$like, $like, $like]);
-    foreach ($st->fetchAll() as $c) {
-        $out['contacts'][] = ['title' => $c['name'] . ($c['nickname'] !== '' ? ' (' . $c['nickname'] . ')' : ''), 'meta' => $c['channel'] . ' · ' . $c['address'], 'url' => 'contacts.php'];
+    foreach (names_search($q, $limit) as $c) {
+        $out['contacts'][] = ['title' => $c['name'], 'meta' => ($c['channel'] === 'whatsapp' ? 'WhatsApp' : 'Telegram') . ' · ' . $c['address'], 'url' => 'contacts.php'];
     }
 
     $st = $pdo->prepare("SELECT channel, direction, sender, chat_id, text, ts FROM messages WHERE text LIKE ? ESCAPE '\\' OR sender LIKE ? ESCAPE '\\' ORDER BY ts DESC LIMIT $limit");

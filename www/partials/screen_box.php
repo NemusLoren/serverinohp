@@ -73,6 +73,6 @@
   $('remoteExtend').addEventListener('click', function () { send('extend', 30); });
   $('remoteOff').addEventListener('click', function () { send('off', 0); });
   load();
-  setInterval(load, 20000);
+  setInterval(function () { if (!document.hidden) load(); }, 20000);
 })();
 </script>

@@ -33,7 +33,8 @@ require __DIR__ . '/partials/page_top.php';
       })
       .catch(function () {});
   }
-  setInterval(refreshStatus, 5000);
+  setInterval(function () { if (!document.hidden) refreshStatus(); }, 5000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshStatus(); });
 
   // Schermo a richiesta: «Mostra schermo» chiede lo scatto, aspetta che sia pronto e lo mostra; «Nascondi» lo richiude.
   function screenCsrf() {

@@ -10,6 +10,7 @@ require_once __DIR__ . '/bedrock.php';
 require_once __DIR__ . '/recurring.php';
 require_once __DIR__ . '/llm_local.php';
 require_once __DIR__ . '/favorites.php';
+require_once __DIR__ . '/names.php';
 
 const NL_PENDING_TTL = 600;
 
@@ -51,28 +52,36 @@ function nl_resolve_recipient(PDO $pdo, string $query, string $channelHint): arr
         $addr = $channel === 'whatsapp' && !str_contains($q, '@') ? preg_replace('/\D/', '', $q) . '@s.whatsapp.net' : $q;
         return ['channel' => $channel, 'chat_id' => $addr, 'name' => $q];
     }
-    // Prima il nome o il nickname esatto, poi una corrispondenza parziale. I preferiti hanno la precedenza.
-    $st = $pdo->prepare('SELECT name, channel, address FROM contacts WHERE LOWER(name) = LOWER(?) OR (nickname <> \'\' AND LOWER(nickname) = LOWER(?)) ORDER BY favorite DESC');
-    $st->execute([$q, $q]);
-    $rows = $st->fetchAll();
-    if (!$rows) {
-        $st = $pdo->prepare('SELECT name, channel, address FROM contacts WHERE LOWER(name) LIKE LOWER(?) OR LOWER(nickname) LIKE LOWER(?) ORDER BY favorite DESC');
-        $st->execute(['%' . $q . '%', '%' . $q . '%']);
-        $rows = $st->fetchAll();
+    // Se hai appena scelto tra più candidati per questa stessa ricerca, vale la scelta.
+    $force = json_decode(state_get('nl_force', ''), true);
+    if (is_array($force) && (int)($force['exp'] ?? 0) > time() && ($force['q'] ?? '') === names_norm($q)) {
+        state_set('nl_force', '');
+        return ['channel' => $force['channel'], 'chat_id' => $force['address'], 'name' => $force['name']];
     }
-    if (count($rows) === 1) {
-        return ['channel' => $rows[0]['channel'], 'chat_id' => $rows[0]['address'], 'name' => $rows[0]['name']];
+    // Ricerca tollerante: accenti, emoji, refusi, nomi parziali e tutti i nomi del contatto.
+    $r = names_resolve($q, $channelHint);
+    if (isset($r['unique'])) {
+        $c = $r['unique'];
+        return ['channel' => $c['channel'], 'chat_id' => $c['address'], 'name' => $c['name']];
     }
-    if (!$rows) {
-        return ['error' => "Non trovo «{$q}» in rubrica. Scrivi il nome esatto come in Contatti."];
+    if (isset($r['candidates'])) {
+        $opts = array_map(fn($c) => ['channel' => $c['channel'], 'address' => $c['address'], 'name' => $c['name']], array_slice($r['candidates'], 0, 5));
+        state_set('as_pick', json_encode(['query' => $q, 'options' => $opts, 'text' => (string)($GLOBALS['nl_user_text'] ?? ''), 'exp' => time() + 300], JSON_UNESCAPED_UNICODE));
+        $lines = ["Quale «{$q}» intendi?"];
+        foreach ($r['candidates'] as $i => $c) {
+            if ($i >= 5) break;
+            $lines[] = ($i + 1) . ') ' . names_label($c);
+        }
+        $lines[] = 'Rispondi con il numero.';
+        return ['error' => implode("\n", $lines)];
     }
-    $names = implode(', ', array_map(fn ($r) => $r['name'] . ' (' . $r['channel'] . ')', $rows));
-    return ['error' => "Ci sono più contatti con «{$q}»: $names. Quale intendi?"];
+    return ['error' => "Non trovo «{$q}» in rubrica. Prova con un altro nome (anche parziale) o col numero."];
 }
 
 // Interpreta il messaggio, prepara il riepilogo e lo mette in attesa di conferma.
 function nl_handle(string $userText): string
 {
+    $GLOBALS['nl_user_text'] = $userText; // serve se bisogna chiederti quale contatto intendi
     $pdo = db();
     $region = (string)state_get('bedrock_region', 'eu-central-1');
     $model = (string)state_get('bedrock_model', '');

@@ -383,7 +383,7 @@ require __DIR__ . '/partials/page_top.php';
   refreshModels();
   closeChat();
   pollMeters();
-  setInterval(pollMeters, 3000);
+  setInterval(function () { if (!document.hidden) pollMeters(); }, 3000);
 })();
 </script>
 <?php require __DIR__ . '/partials/page_bottom.php'; ?>

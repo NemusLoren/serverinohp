@@ -18,7 +18,7 @@ $convs = $pdo->query(
         (SELECT text FROM messages x WHERE x.channel = m.channel AND x.chat_id = m.chat_id ORDER BY ts DESC, id DESC LIMIT 1) AS last_text,
         (SELECT direction FROM messages x WHERE x.channel = m.channel AND x.chat_id = m.chat_id ORDER BY ts DESC, id DESC LIMIT 1) AS last_dir,
         (SELECT sender FROM messages x WHERE x.channel = m.channel AND x.chat_id = m.chat_id AND direction = 'in' AND sender IS NOT NULL ORDER BY ts DESC LIMIT 1) AS sender,
-        (SELECT name FROM contacts c WHERE c.channel = m.channel AND c.address = m.chat_id) AS contact
+        (SELECT CASE WHEN c.wa_name <> '' AND (c.name = c.push_name OR c.name = c.address) THEN c.wa_name ELSE c.name END FROM contacts c WHERE c.channel = m.channel AND c.address = m.chat_id) AS contact
      FROM messages m GROUP BY m.channel, m.chat_id ORDER BY last_ts DESC LIMIT 100"
 )->fetchAll();
 

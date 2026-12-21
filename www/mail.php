@@ -12,7 +12,7 @@ $active = 'mail';
 require __DIR__ . '/partials/head.php';
 ?>
   <meta name="csrf" content="<?= h(csrf()) ?>" />
-  <link rel="stylesheet" href="assets/mail.css" />
+  <link rel="stylesheet" href="<?= h(asset('assets/mail.css')) ?>" />
 </head>
 <body class="mail-page">
 <?php require __DIR__ . '/partials/page_top.php'; ?>
@@ -45,5 +45,5 @@ require __DIR__ . '/partials/head.php';
     <p class="empty">Seleziona un messaggio per leggerlo.</p>
   </article>
 </div>
-<script src="assets/mail.js"></script>
+<script src="<?= h(asset('assets/mail.js')) ?>"></script>
 <?php require __DIR__ . '/partials/page_bottom.php'; ?>
