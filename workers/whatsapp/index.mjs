@@ -82,6 +82,16 @@ async function start() {
       saveState('wa_status', 'connesso');
       saveState('wa_qr', '');
       console.log('WhatsApp connesso');
+      // Una volta per connessione chiedo l'elenco di tutti i gruppi: così ognuno ha subito il suo nome in rubrica.
+      setTimeout(async () => {
+        try {
+          const all = await sock.groupFetchAllParticipating();
+          saveGroups(Object.values(all ?? {}));
+          console.log(`Gruppi aggiornati: ${Object.keys(all ?? {}).length}`);
+        } catch (e) {
+          console.error('elenco gruppi non disponibile:', e?.message ?? e);
+        }
+      }, 8000);
     }
     if (connection === 'close') {
       ready = false;
