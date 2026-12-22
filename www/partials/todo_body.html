@@ -82,16 +82,13 @@
               <button class="menu-item" id="batchImportBtn" title="Incolla un elenco e aggiungi più task in una volta"><svg class="ic" aria-hidden="true"><use href="#i-upload"></use></svg> Importa elenco (incolla)</button>
               <button class="menu-item" id="exportIcsBtn" title="Scadenze e promemoria in un file calendario"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg> Esporta per calendario (.ics)</button>
               <button class="menu-item" id="emailSettingsBtn" title="Mittente, destinatario e token Postmark per inviare email"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg> Email (Postmark)</button>
-              <button class="menu-item" id="linkExtCalBtn" title="Collega un calendario tramite link ICS: si aggiorna da solo"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg> Collega calendario da link</button>
-              <button class="menu-item" id="importExtCalBtn" title="Importa un file .ics esportato da Google Calendar o Outlook"><svg class="ic" aria-hidden="true"><use href="#i-upload"></use></svg> Importa calendario esterno (.ics)</button>
-              <button class="menu-item" id="clearExtCalBtn" title="Rimuove i calendari esterni importati"><svg class="ic" aria-hidden="true"><use href="#i-settings"></use></svg> Rimuovi calendari esterni</button>
+              <a class="menu-item" href="agenda.php" title="Collega Outlook o importa un .ics: gli eventi compaiono nel calendario del Todo"><svg class="ic" aria-hidden="true"><use href="#i-upload"></use></svg> Calendario: sincronizza / importa</a>
               <button class="menu-item" id="enableNotifBtn" title="Avvisi di sistema per i promemoria"><svg class="ic" aria-hidden="true"><use href="#i-notes"></use></svg> Attiva notifiche promemoria</button>
               <div class="menu-sep"></div>
             </div>
           </details>
         </div>
         <input type="file" id="fallbackFileInput" accept=".json,application/json" style="display:none" />
-        <input type="file" id="extCalFileInput" accept=".ics,text/calendar" style="display:none" />
       </header>
 
       <!-- VISTA ARCHIVIO (QUANDO ATTIVATA) -->

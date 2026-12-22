@@ -3582,8 +3582,6 @@
     /* =========================================================================
        STATISTICHE · SU COSA LAVORARE ORA · CALENDARI ESTERNI · TAG AUTOMATICI
        ========================================================================= */
-    const EXT_CAL_KEY = "chrome_todo_hub_ext_cal_v1";
-    const WEEKDAY_IDX = { MO: 0, TU: 1, WE: 2, TH: 3, FR: 4, SA: 5, SU: 6 };
     const TECH_TAG_RULES = [
       { name: "GitHub", color: "#24292f", re: /github|pull request|\bpr\b|\bmerge\b|\bcommit\b|\brepo\b|\bissue\b/i },
       { name: "PHP", color: "#777bb4", re: /\bphp\b|laravel|symfony|composer|wordpress|codeigniter/i },
@@ -3843,350 +3841,53 @@
         ${s.noDate ? `<p class="form-hint">${s.noDate} task completati prima di questo aggiornamento non hanno data e non entrano nei grafici.</p>` : ""}`;
     }
 
-    /* ---------- Calendari esterni (.ics importati) ---------- */
-    function loadExtCals() {
+    /* ---------- Eventi del calendario del server (Outlook sincronizzato / .ics importato) ---------- */
+    // Gli eventi stanno sul server (Altro → Agenda): qui li leggo in sola lettura e li mostro accanto alle scadenze.
+    const EXT_PROXY_KEY = "chrome_todo_hub_ics_proxy_v1"; // indirizzo del proxy per le email (Postmark)
+    const srvCal = { events: new Map(), loaded: new Map() };
+
+    function srvMonthKey(y, m) {
+      return `${y}-${pad2(m + 1)}`;
+    }
+
+    async function loadServerEvents(y, m, { force = false } = {}) {
+      const key = srvMonthKey(y, m);
+      const at = srvCal.loaded.get(key) || 0;
+      if (!force && Date.now() - at < 120000) return;
+      srvCal.loaded.set(key, Date.now());
+      const from = `${key}-01`;
+      const to = `${key}-${pad2(new Date(y, m + 1, 0).getDate())}`;
       try {
-        const arr = JSON.parse(localStorage.getItem(EXT_CAL_KEY) || "[]");
-        return Array.isArray(arr) ? arr : [];
+        const res = await fetch(`api/events.php?from=${from}&to=${to}`, { cache: "no-store", credentials: "same-origin" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const next = JSON.stringify(data.events || []);
+        if (srvCal.events.get(key) === next) return;
+        srvCal.events.set(key, next);
+        if (uiState.smartView === "calendar") renderAll();
       } catch (e) {
-        return [];
+        /* offline: resto con quello che ho */
       }
-    }
-
-    function saveExtCals(arr) {
-      try {
-        localStorage.setItem(EXT_CAL_KEY, JSON.stringify(arr));
-      } catch (e) {
-        showToast("Spazio locale pieno: calendario non salvato", "❌");
-      }
-    }
-
-    function icsUnescape(s) {
-      return String(s).replace(/\\n/gi, "\n").replace(/\\([,;\\])/g, "$1");
-    }
-
-    function parseIcsDateValue(val) {
-      const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(String(val || ""));
-      if (!m) return null;
-      const date = `${m[1]}-${m[2]}-${m[3]}`;
-      if (!m[4]) return { date, time: "" };
-      if (m[7]) {
-        const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)));
-        return { date: formatIsoDate(d), time: `${pad2(d.getHours())}:${pad2(d.getMinutes())}` };
-      }
-      return { date, time: `${m[4]}:${m[5]}` };
-    }
-
-    function parseIcsRule(val) {
-      const kv = {};
-      String(val)
-        .split(";")
-        .forEach((p) => {
-          const i = p.indexOf("=");
-          if (i > 0) kv[p.slice(0, i).toUpperCase()] = p.slice(i + 1);
-        });
-      if (!["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].includes(kv.FREQ)) return null;
-      return {
-        freq: kv.FREQ,
-        interval: Math.max(1, parseInt(kv.INTERVAL, 10) || 1),
-        count: parseInt(kv.COUNT, 10) || 0,
-        until: kv.UNTIL ? (parseIcsDateValue(kv.UNTIL) || {}).date || "" : "",
-        byday: kv.BYDAY
-          ? kv.BYDAY.split(",").map((d) => WEEKDAY_IDX[d.slice(-2).toUpperCase()]).filter((n) => n !== undefined)
-          : []
-      };
-    }
-
-    function parseIcsText(text) {
-      const lines = String(text).replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
-      const raw = [];
-      let cur = null;
-      lines.forEach((line) => {
-        if (line === "BEGIN:VEVENT") {
-          cur = {};
-          return;
-        }
-        if (line === "END:VEVENT") {
-          if (cur) raw.push(cur);
-          cur = null;
-          return;
-        }
-        if (!cur) return;
-        const i = line.indexOf(":");
-        if (i < 0) return;
-        const name = line.slice(0, i).split(";")[0].toUpperCase();
-        if (name === "EXDATE") (cur.EXDATE = cur.EXDATE || []).push(line.slice(i + 1));
-        else cur[name] = line.slice(i + 1);
-      });
-
-      const skipped = new Map();
-      const addSkip = (uid, date) => {
-        if (!skipped.has(uid)) skipped.set(uid, new Set());
-        skipped.get(uid).add(date);
-      };
-      raw.forEach((ev) => {
-        const uid = ev.UID || "";
-        if (ev["RECURRENCE-ID"]) {
-          const rid = parseIcsDateValue(ev["RECURRENCE-ID"]);
-          if (rid) addSkip(uid, rid.date);
-        }
-        (ev.EXDATE || []).forEach((list) =>
-          list.split(",").forEach((v) => {
-            const d = parseIcsDateValue(v);
-            if (d) addSkip(uid, d.date);
-          })
-        );
-      });
-
-      return raw
-        .filter((ev) => String(ev.STATUS || "").toUpperCase() !== "CANCELLED")
-        .map((ev) => {
-          const start = parseIcsDateValue(ev.DTSTART);
-          if (!start) return null;
-          const uid = ev.UID || `${ev.DTSTART}-${ev.SUMMARY}`;
-          return {
-            uid,
-            title: icsUnescape(ev.SUMMARY || "(senza titolo)"),
-            date: start.date,
-            time: start.time,
-            rule: ev.RRULE ? parseIcsRule(ev.RRULE) : null,
-            skip: [...(skipped.get(ev.UID || "") || [])]
-          };
-        })
-        .filter(Boolean);
-    }
-
-    function extOccurrenceDates(ev, fromNum, toNum) {
-      const startNum = dayNum(ev.date);
-      const out = [];
-      if (!ev.rule) {
-        if (startNum >= fromNum && startNum <= toNum) out.push(ev.date);
-        return out;
-      }
-      const r = ev.rule;
-      const [sy, sm, sd] = ev.date.split("-").map(Number);
-      const startWd = (new Date(startNum * 86400000).getUTCDay() + 6) % 7;
-      const weekdays = r.byday.length ? r.byday : [startWd];
-      const end = Math.min(toNum, r.until ? dayNum(r.until) : toNum);
-      let count = 0;
-      for (let n = startNum; n <= end && out.length < 500; n++) {
-        const iso = isoFromDayNum(n);
-        const [y, m, d] = iso.split("-").map(Number);
-        const diff = n - startNum;
-        const wd = (new Date(n * 86400000).getUTCDay() + 6) % 7;
-        let hit = false;
-        if (r.freq === "DAILY") hit = diff % r.interval === 0;
-        else if (r.freq === "WEEKLY") hit = Math.floor((diff + startWd) / 7) % r.interval === 0 && weekdays.includes(wd);
-        else if (r.freq === "MONTHLY") hit = (y - sy) * 12 + (m - sm) >= 0 && ((y - sy) * 12 + (m - sm)) % r.interval === 0 && d === sd;
-        else if (r.freq === "YEARLY") hit = y >= sy && (y - sy) % r.interval === 0 && m === sm && d === sd;
-        if (!hit) continue;
-        count++;
-        if (r.count && count > r.count) break;
-        if (n >= fromNum && !(ev.skip || []).includes(iso)) out.push(iso);
-      }
-      return out;
     }
 
     function extEventsBetween(fromIso, toIso) {
-      const from = dayNum(fromIso);
-      const to = dayNum(toIso);
       const out = [];
-      loadExtCals().forEach((cal) => {
-        (cal.events || []).forEach((ev) => {
-          extOccurrenceDates(ev, from, to).forEach((iso) => {
-            out.push({
-              ext: true,
-              calName: cal.name,
-              time: ev.time,
-              date: iso,
-              task: { id: `ext-${ev.uid}-${iso}`, title: ev.title, completed: false, listId: "" }
-            });
-          });
+      const [y, m] = fromIso.split("-").map(Number);
+      const raw = srvCal.events.get(srvMonthKey(y, m - 1));
+      if (!raw) return out;
+      JSON.parse(raw).forEach((ev) => {
+        if (ev.date < fromIso || ev.date > toIso) return;
+        out.push({
+          ext: true,
+          calName: ev.source === "sync" ? "Outlook" : ev.source === "ics" ? "Calendario" : "Agenda",
+          time: ev.time ? (ev.endTime ? `${ev.time}–${ev.endTime}` : ev.time) : "",
+          location: ev.location || "",
+          date: ev.date,
+          task: { id: `ev-${ev.id}`, title: ev.title, completed: false, listId: "" }
         });
       });
+      out.sort((a, b) => (a.time || "").localeCompare(b.time || ""));
       return out;
-    }
-
-    function importExtCalFile(file) {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const events = parseIcsText(String(ev.target.result || ""));
-        if (!events.length) {
-          showToast("Nessun evento trovato in questo file .ics", "⚠️");
-          return;
-        }
-        const name = file.name.replace(/\.ics$/i, "");
-        const cals = loadExtCals().filter((c) => c.name !== name);
-        cals.push({ name, importedAt: new Date().toISOString(), events });
-        saveExtCals(cals);
-        renderAll();
-        showToast(`${events.length} eventi importati da "${name}"`, "📅");
-      };
-      reader.readAsText(file);
-    }
-
-    const EXT_PROXY_KEY = "chrome_todo_hub_ics_proxy_v1";
-    const EXT_SYNC_MS = 30 * 60000;
-
-    async function syncUrlCal(cal) {
-      const base = (localStorage.getItem(EXT_PROXY_KEY) || "").replace(/\/+$/, "");
-      let status;
-      try {
-        if (!base) throw new Error("indirizzo del proxy non impostato");
-        const res = await fetch(`${base}/ics?url=${encodeURIComponent(cal.url)}`, { cache: "no-store" });
-        const text = await res.text();
-        if (!res.ok) throw new Error(text || `errore ${res.status}`);
-        if (!text.includes("BEGIN:VCALENDAR")) throw new Error("il link non restituisce un calendario .ics");
-        status = { events: parseIcsText(text) };
-      } catch (err) {
-        const msg = err instanceof TypeError ? "proxy non raggiungibile (controlla indirizzo e Tailscale)" : err.message;
-        status = { error: msg };
-      }
-      const all = loadExtCals();
-      const target = all.find((c) => c.id === cal.id);
-      if (!target) return { error: "calendario non trovato" };
-      if (status.error) {
-        target.error = status.error;
-      } else {
-        target.events = status.events;
-        target.lastSync = new Date().toISOString();
-        target.error = "";
-      }
-      saveExtCals(all);
-      return status;
-    }
-
-    async function syncDueUrlCals({ force = false, silent = false } = {}) {
-      const now = Date.now();
-      const due = loadExtCals().filter(
-        (c) => c.url && (force || !c.lastSync || now - Date.parse(c.lastSync) >= EXT_SYNC_MS)
-      );
-      if (!due.length) return;
-      const results = await Promise.all(due.map((c) => syncUrlCal(c)));
-      const failed = results.filter((r) => r.error).length;
-      if (uiState.smartView === "calendar") renderAll();
-      if (!silent) showToast(failed ? `${failed} calendari non aggiornati` : "Calendari aggiornati", failed ? "⚠️" : "📅");
-    }
-
-    function openExtCalModal() {
-      const subs = loadExtCals().filter((c) => c.url);
-      const savedProxy = localStorage.getItem(EXT_PROXY_KEY) || "";
-      openModal({
-        title: "📅 Calendari collegati da link",
-        bodyHtml: `
-          <div class="ai-note">
-            Incolla il link ICS del calendario (Outlook: Calendario → Pubblica calendario → copia link ICS).
-            Il calendario si aggiorna da solo ogni 30 minuti, senza duplicati.
-            Il browser non può leggere il link direttamente: serve il proxy <code>todo-hub-proxy.js</code> sul tuo server.
-          </div>
-          <div class="form-field">
-            <label class="form-label" for="extUrl">Link ICS</label>
-            <input id="extUrl" class="input" type="url" placeholder="https://outlook.office365.com/.../calendar.ics" />
-          </div>
-          <div class="form-field">
-            <label class="form-label" for="extName">Nome</label>
-            <input id="extName" class="input" placeholder="Es. Lavoro" />
-          </div>
-          <div class="form-field">
-            <label class="form-label" for="extProxy">Indirizzo del proxy</label>
-            <input id="extProxy" class="input" placeholder="http://nome-server:8787" value="${escapeHtml(savedProxy)}" />
-            <p class="form-hint" style="margin:4px 0 0;">Usa l'indirizzo Tailscale del server, ad esempio http://100.x.y.z:8787</p>
-          </div>
-          <div>
-            <span class="form-label">Calendari collegati (${subs.length})</span>
-            ${
-              subs.length
-                ? subs
-                    .map((c) => {
-                      const status = c.error
-                        ? `⚠️ ${escapeHtml(c.error)}`
-                        : c.lastSync
-                          ? `Aggiornato ${escapeHtml(new Date(c.lastSync).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }))}`
-                          : "Non ancora sincronizzato";
-                      return `
-              <div class="tag-row">
-                <span class="tag-row-title">📅 ${escapeHtml(c.name)} · ${c.events.length} eventi</span>
-                <span class="form-hint">${status}</span>
-                <span class="tag-row-pills">
-                  <button type="button" class="btn btn-secondary btn-sm" data-ext-refresh="${escapeHtml(c.id)}">Aggiorna ora</button>
-                  <button type="button" class="btn btn-danger-soft btn-sm" data-ext-remove="${escapeHtml(c.id)}">Rimuovi</button>
-                </span>
-              </div>`;
-                    })
-                    .join("")
-                : `<p class="form-hint">Nessun calendario collegato.</p>`
-            }
-          </div>`,
-        footerHtml: `
-          <button type="button" class="btn btn-ghost btn-sm" id="cancelModalBtn" style="margin-right:auto;">Chiudi</button>
-          <button type="button" class="btn btn-primary btn-sm" id="extSaveBtn">Collega e sincronizza</button>`
-      });
-      document.querySelector(".modal-card").classList.add("wide");
-      document.getElementById("cancelModalBtn").addEventListener("click", closeModal);
-
-      document.getElementById("extSaveBtn").addEventListener("click", async (e) => {
-        const btn = e.currentTarget;
-        const url = document.getElementById("extUrl").value.trim();
-        const name = document.getElementById("extName").value.trim();
-        const proxy = document.getElementById("extProxy").value.trim();
-        let parsed = null;
-        try {
-          parsed = new URL(url);
-        } catch (err) {}
-        if (!parsed || parsed.protocol !== "https:") {
-          showToast("Inserisci un link https valido", "⚠️");
-          return;
-        }
-        localStorage.setItem(EXT_PROXY_KEY, proxy);
-        const all = loadExtCals();
-        let cal = all.find((c) => c.url === url);
-        if (!cal) {
-          cal = { id: uid("cal"), url, name: name || "Calendario", events: [], lastSync: "", error: "" };
-          all.push(cal);
-        } else if (name) {
-          cal.name = name;
-        }
-        saveExtCals(all);
-        btn.disabled = true;
-        btn.textContent = "Sincronizzo…";
-        const res = await syncUrlCal(cal);
-        showToast(res.error ? `Non sincronizzato: ${res.error}` : `${res.events.length} eventi sincronizzati`, res.error ? "⚠️" : "📅");
-        closeModal();
-        renderAll();
-      });
-
-      document.querySelectorAll("[data-ext-refresh]").forEach((b) => {
-        b.addEventListener("click", async () => {
-          const cal = loadExtCals().find((c) => c.id === b.dataset.extRefresh);
-          if (!cal) return;
-          b.disabled = true;
-          const res = await syncUrlCal(cal);
-          showToast(res.error ? `Non aggiornato: ${res.error}` : `${res.events.length} eventi aggiornati`, res.error ? "⚠️" : "📅");
-          renderAll();
-          openExtCalModal();
-        });
-      });
-      document.querySelectorAll("[data-ext-remove]").forEach((b) => {
-        b.addEventListener("click", () => {
-          const cal = loadExtCals().find((c) => c.id === b.dataset.extRemove);
-          if (!cal || !confirm(`Rimuovere "${cal.name}" e i suoi eventi?`)) return;
-          saveExtCals(loadExtCals().filter((c) => c.id !== cal.id));
-          renderAll();
-          openExtCalModal();
-        });
-      });
-    }
-
-    function clearExtCals() {
-      const cals = loadExtCals();
-      if (!cals.length) {
-        showToast("Nessun calendario esterno importato", "ℹ️");
-        return;
-      }
-      if (!confirm(`Rimuovere i ${cals.length} calendari esterni importati?`)) return;
-      localStorage.removeItem(EXT_CAL_KEY);
-      renderAll();
-      showToast("Calendari esterni rimossi", "🗑️");
     }
 
     /* ---------- Tag automatici ---------- */
@@ -4403,20 +4104,13 @@
 
     function bindSmartFeatureEvents() {
       document.getElementById("aiTagBtn")?.addEventListener("click", openAiTagModal);
-      document.getElementById("importExtCalBtn")?.addEventListener("click", () => {
-        const input = document.getElementById("extCalFileInput");
-        input.value = "";
-        input.click();
-      });
-      document.getElementById("extCalFileInput")?.addEventListener("change", (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (file) importExtCalFile(file);
-      });
-      document.getElementById("clearExtCalBtn")?.addEventListener("click", clearExtCals);
-      document.getElementById("linkExtCalBtn")?.addEventListener("click", openExtCalModal);
       document.getElementById("emailSettingsBtn")?.addEventListener("click", openEmailSettingsModal);
-      syncDueUrlCals({ silent: true });
-      setInterval(() => syncDueUrlCals({ silent: true }), 5 * 60000);
+      const now = new Date();
+      loadServerEvents(now.getFullYear(), now.getMonth());
+      setInterval(() => {
+        const n = new Date();
+        loadServerEvents(n.getFullYear(), n.getMonth(), { force: true });
+      }, 5 * 60000);
     }
 
     function calendarEvents() {
@@ -4456,6 +4150,7 @@
       uiState.visibleTaskIds = [];
       renderBulkBar();
 
+      loadServerEvents(y, m); // eventi del server: arrivano in background e ridisegnano il mese
       const byDay = new Map();
       const monthEnd = `${y}-${pad2(m + 1)}-${pad2(new Date(y, m + 1, 0).getDate())}`;
       [...calendarEvents(), ...extEventsBetween(`${y}-${pad2(m + 1)}-01`, monthEnd)].forEach((e) => {
@@ -4494,7 +4189,7 @@
             <div class="cal-event ext">
               <div class="cal-event-main">
                 <span class="cal-event-title">${escapeHtml(e.task.title)}</span>
-                <span class="cal-event-meta">📅 ${escapeHtml(e.calName)} · ${e.time ? escapeHtml(e.time) : "tutto il giorno"}</span>
+                <span class="cal-event-meta">📅 ${escapeHtml(e.calName)} · ${e.time ? escapeHtml(e.time) : "tutto il giorno"}${e.location ? ` · 📍 ${escapeHtml(e.location)}` : ""}</span>
               </div>
             </div>`
                 : `
