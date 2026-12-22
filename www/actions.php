@@ -233,6 +233,28 @@ if (str_starts_with($action, 'agent_')) {
     go('agent.php');
 }
 
+if (in_array($action, ['ics_sync_save', 'ics_sync_now', 'ics_sync_off'], true)) {
+    require_once __DIR__ . '/../lib/ics_sync.php';
+    require_once __DIR__ . '/../lib/agent.php';
+    try {
+        if ($action === 'ics_sync_off') {
+            state_set('ics_sync_url', '');
+            state_set('ics_sync_status', '');
+            $_SESSION['flash'] = ['ok' => true, 'msg' => 'Sincronizzazione disattivata. Gli eventi già sincronizzati restano finché non li rimuovi.'];
+        } else {
+            if ($action === 'ics_sync_save') {
+                state_set('ics_sync_url', ics_sync_normalize((string)($_POST['url'] ?? '')));
+                agent_log('calendario', 'ask', 'fatto', 'Sincronizzazione calendario attivata', 'tu');
+            }
+            $r = ics_sync_run();
+            $_SESSION['flash'] = ['ok' => true, 'msg' => 'Sincronizzati ' . $r['events'] . ' eventi' . ($r['events'] > 0 ? ' fino al ' . date('d/m/Y', $r['to']) : '') . '. Si aggiorna da solo ogni 30 minuti.'];
+        }
+    } catch (Throwable $e) {
+        $_SESSION['flash'] = ['ok' => false, 'msg' => $e->getMessage()];
+    }
+    go('agenda.php');
+}
+
 if ($action === 'ics_import' || $action === 'ics_clear') {
     require_once __DIR__ . '/../lib/ics.php';
     require_once __DIR__ . '/../lib/agent.php';

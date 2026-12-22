@@ -11,6 +11,7 @@ require_once __DIR__ . '/../../lib/vnc.php';
 require_once __DIR__ . '/../../lib/agent_rules.php';
 require_once __DIR__ . '/../../lib/selfheal.php';
 require_once __DIR__ . '/../../lib/bedrock.php';
+require_once __DIR__ . '/../../lib/ics_sync.php';
 
 // Una sola istanza alla volta.
 $lockDir = getenv('XDG_RUNTIME_DIR') ?: sys_get_temp_dir();
@@ -49,6 +50,11 @@ while (true) {
         }
     } catch (Throwable $e) {
         error_log('modelli: ' . $e->getMessage());
+    }
+    try {
+        ics_sync_tick(); // calendario Outlook pubblicato: ogni 30 minuti
+    } catch (Throwable $e) {
+        error_log('sync calendario: ' . $e->getMessage());
     }
     try {
         vnc_tick(); // controllo remoto a richiesta, con spegnimento automatico

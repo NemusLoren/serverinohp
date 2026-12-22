@@ -283,8 +283,9 @@ function ics_occurrences(array $ev, int $from, int $to): array
 }
 
 // Importa il contenuto di un .ics. Ritorna ['events'=>n, 'series'=>n, 'from'=>ts, 'to'=>ts, 'skipped'=>n].
-function ics_import(string $raw): array
+function ics_import(string $raw, string $source = 'ics'): array
 {
+    $source = $source === 'sync' ? 'sync' : 'ics';
     if (strlen($raw) > ICS_MAX_BYTES) {
         throw new RuntimeException('File troppo grande (massimo 8 MB).');
     }
@@ -313,12 +314,12 @@ function ics_import(string $raw): array
     $skipped = 0;
     $series = 0;
     $usedOverrides = [];
-    $add = function (array $e, int $ts, ?int $endTs) use (&$rows, &$skipped) {
+    $add = function (array $e, int $ts, ?int $endTs) use (&$rows, &$skipped, $source) {
         if (($e['status'] ?? '') === 'CANCELLED') {
             $skipped++;
             return;
         }
-        $title = mb_substr(trim($e['title'] ?? '') !== '' ? $e['title'] : '(senza titolo)', 0, 150);
+        $title = mb_substr(trim($e['title'] ?? '') !== '' ? $e['title'] : ($source === 'sync' ? 'Occupato' : '(senza titolo)'), 0, 150);
         $rows[] = [$title, $ts, $endTs, (int)($e['start']['all_day'] ?? false), mb_substr((string)($e['location'] ?? ''), 0, 120), (string)($e['uid'] ?? '')];
     };
 
@@ -363,8 +364,19 @@ function ics_import(string $raw): array
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $pdo->prepare("DELETE FROM events WHERE source = 'ics' AND starts_at >= ?")->execute([$from]);
-        $ins = $pdo->prepare("INSERT INTO events (title, starts_at, created_at, uid, source, ends_at, all_day, location) VALUES (?, ?, ?, ?, 'ics', ?, ?, ?)");
+        $pdo->prepare('DELETE FROM events WHERE source = ? AND starts_at >= ?')->execute([$source, $from]);
+        $ins = $pdo->prepare('INSERT INTO events (title, starts_at, created_at, uid, source, ends_at, all_day, location) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+        // Il file caricato a mano (con i dettagli) vince sulla sincronizzazione (solo disponibilità):
+        // se due eventi iniziano alla stessa ora, tengo quello del file.
+        $other = $source === 'sync' ? 'ics' : 'sync';
+        $taken = [];
+        if ($source === 'sync') {
+            $q = $pdo->prepare("SELECT starts_at FROM events WHERE source = 'ics' AND starts_at >= ?");
+            $q->execute([$from]);
+            foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $t) {
+                $taken[(int)$t] = true;
+            }
+        }
         $seen = [];
         foreach ($rows as [$title, $ts, $endTs, $allDay, $loc, $uid]) {
             $k = $uid . '|' . $ts;
@@ -372,7 +384,13 @@ function ics_import(string $raw): array
                 continue; // stessa occorrenza ripetuta nel file
             }
             $seen[$k] = true;
-            $ins->execute([$title, $ts, time(), $uid, $endTs, $allDay, $loc]);
+            if (isset($taken[$ts])) {
+                continue;
+            }
+            $ins->execute([$title, $ts, time(), $uid, $source, $endTs, $allDay, $loc]);
+            if ($source === 'ics') {
+                $pdo->prepare('DELETE FROM events WHERE source = ? AND starts_at = ?')->execute([$other, $ts]);
+            }
         }
         $pdo->commit();
     } catch (Throwable $e) {
@@ -388,13 +406,13 @@ function ics_import(string $raw): array
         'to' => $times ? max($times) : 0,
         'skipped' => $skipped,
     ];
-    state_set('ics_last_import', json_encode($summary));
+    state_set($source === 'sync' ? 'ics_last_sync' : 'ics_last_import', json_encode($summary));
     return $summary;
 }
 
 function ics_clear_imported(): int
 {
-    $st = db()->prepare("DELETE FROM events WHERE source = 'ics'");
+    $st = db()->prepare("DELETE FROM events WHERE source IN ('ics', 'sync')");
     $st->execute();
     state_set('ics_last_import', '');
     return $st->rowCount();
