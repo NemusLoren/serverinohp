@@ -11,9 +11,20 @@ Questo file dà a Claude Code il contesto del progetto. Leandro lavora da questa
 | Utente | leandro (ha sudo, con password) |
 | Stack | nginx 1.24, PHP 8.3 + php-fpm, SQLite 3.45 |
 | Fuso orario PHP | Europe/Rome (in /etc/php/8.3/fpm/conf.d/99-timezone.ini) |
-| Web root | /var/www/home (gruppo www-data, setgid) |
-| Config nginx | /etc/nginx/sites-enabled/home — `index index.php index.html`; file nascosti (.git, .env, backup) bloccati con 403 |
-| URL | http://100.77.251.2/ (home = Todo Hub, index.html); health.php = controllo PHP/SQLite |
+| Web root | /var/www/home/www — nginx serve solo la sottocartella `www/` del repository (gruppo www-data, setgid) |
+| Config nginx | /etc/nginx/sites-enabled/home — `root /var/www/home/www`; file nascosti (.git, .env, backup) bloccati con 403 |
+| URL | http://100.77.251.2/ (dashboard); health.php = controllo PHP/SQLite |
+
+## Struttura del repository
+
+```
+lib/       librerie PHP condivise (db, env, web, agent, assistant, mail, …)
+www/       web root servita da nginx (index, login, api/, partials/, assets/)
+workers/   worker in background (telegram, mail, screen, status, llm, whatsapp)
+deploy/    install.sh, config nginx/, unit systemd/, sudoers/, env.example
+scripts/   script del Mac (todo-reminders)
+docs/      audit e mcp-tools.json
+```
 
 ## Accesso SSH dal Mac
 
@@ -66,6 +77,6 @@ Chiarire con Leandro quale provider/account e quali dati servono (solo lettura? 
 
 ## Decisioni aperte
 
-- **Struttura del repository:** oggi la radice del repo = /var/www/home. Con worker e config servirà una struttura tipo `www/` (web root), `workers/`, `deploy/` (unit systemd, config nginx) e un aggiornamento di `home-sync.sh` per pubblicare solo `www/`. Proporre la modifica a Leandro prima di farla.
-- **Autenticazione della dashboard:** oggi protetta solo dal fatto di essere su Tailscale. Valutare un login se arrivano dati sensibili (posta, messaggi).
+- **Struttura del repository:** il repo è già strutturato a cartelle (`www/`, `workers/`, `lib/`, `deploy/`, `scripts/`, `docs/`); nginx serve solo `www/`. Un'eventuale ulteriore divisione (es. separare `workers/` in un repo a parte) va decisa prima di farla.
+- **Autenticazione della dashboard:** c'è già un login (`ADMIN_PASSWORD_HASH` + rate limiting con `lib/login_guard.php`). Da valutare: 2FA e timeout di sessione se entrano dati più sensibili (posta, messaggi).
 - **GitHub dal Mac:** il Mac non è ancora autenticato su GitHub (`ssh -T git@github.com` → Permission denied): la chiave `~/.ssh/id_ed25519.pub` va aggiunta all'account GitHub (Settings → SSH and GPG keys) prima di poter fare push da qui.

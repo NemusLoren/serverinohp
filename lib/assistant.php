@@ -316,9 +316,21 @@ function assistant_handle(string $text): ?string
     if (preg_match('/^(riepilogo|briefing)(?:\s+(sera|serale))?$/u', $n, $m)) {
         return briefing_build(!empty($m[2]) ? 'evening' : 'morning');
     }
-    if (preg_match('/^(?:agenda|giornata|programma)?\s*(oggi|domani|dopodomani)?(?:\s+(.+))?$/u', $n, $m) && (str_starts_with($n, 'agenda') || in_array($n, ['oggi', 'domani', 'dopodomani'], true))) {
-        $d = !empty($m[1]) ? assistant_date($m[1]) : assistant_date((string)($m[2] ?? ''));
-        return assistant_agenda($d['date'] ?? date('Y-m-d'));
+    // Agenda: «agenda», «giornata di venerdì», «cosa ho da fare domani», «quali eventi ho»…
+    // Le frasi che chiedono di inviare un messaggio restano al flusso nl_handle.
+    if (!preg_match('/\b(messaggio|messaggi|mail|e-?mail|posta|whatsapp|telegram|sms)\b/iu', $n)) {
+        $agenda_rest = null;
+        if (preg_match('/^(?:agenda|giornata|programma|impegni)\b\s*(.*)$/iu', $n, $m)) {
+            $agenda_rest = (string)($m[1] ?? '');
+        } elseif (preg_match('/^(?:cosa\s+ho|che\s+giornata|quali\s+eventi\s+ho|ho\s+da\s+fare|dimmi\s+cosa\s+ho|hai\s+da\s+fare|che\s+cose\s+ho)\b\s*(.*)$/iu', $n, $m)) {
+            $agenda_rest = (string)($m[1] ?? '');
+        } elseif (preg_match('/^(?:quest[oa]\s+|prossim[oa]\s+)?(?:il\s+)?(oggi|domani|dopodomani)\b/iu', $n)) {
+            $agenda_rest = '';
+        }
+        if ($agenda_rest !== null) {
+            $d = $agenda_rest !== '' ? assistant_date($agenda_rest) : null;
+            return assistant_agenda($d['date'] ?? date('Y-m-d'));
+        }
     }
     if (preg_match('/^ricorda(?:\s+che)?\s+(.+)$/iu', $t, $m)) {
         $id = agent_remember('fact', $m[1]);
