@@ -8,6 +8,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/todo_data.php';
 require_once __DIR__ . '/mail.php';
+require_once __DIR__ . '/calendar.php';
 
 const BRIEFING_DEFAULTS = ['morning' => '08:00', 'evening' => '20:00'];
 const BRIEFING_DAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
@@ -33,14 +34,15 @@ function briefing_event_line(array $e): string
 {
     $when = !empty($e['all_day']) ? 'tutto il giorno' : date('H:i', (int)$e['starts_at']);
     $where = (string)($e['location'] ?? '') !== '' ? ' (' . $e['location'] . ')' : '';
-    return $when . ' ' . $e['title'] . $where;
+    $mark = (($e['level'] ?? '') === 'alta' ? '★ ' : '') . (!empty($e['teams']) ? '💻 ' : '');
+    return $when . ' ' . $mark . $e['title'] . $where;
 }
 
 function briefing_events(int $from, int $to): array
 {
-    $st = db()->prepare('SELECT title, starts_at, all_day, location FROM events WHERE starts_at >= ? AND starts_at < ? ORDER BY all_day DESC, starts_at');
-    $st->execute([$from, $to]);
-    return $st->fetchAll();
+    $events = cal_events($from, $to);
+    usort($events, fn($a, $b) => [$b['all_day'], $a['starts_at']] <=> [$a['all_day'], $b['starts_at']]);
+    return $events;
 }
 
 // Task aperti divisi per scadenza rispetto a $date (YYYY-MM-DD).
@@ -179,6 +181,7 @@ function briefing_build(string $kind): string
             $lines[] = '📧 Mail urgenti ancora da vedere: ' . count($mail);
         }
     }
+    array_push($lines, ...cal_briefing_lines($kind));
     $lines[] = '';
     $lines[] = '🖥 Server: ' . briefing_server_line();
     return implode("\n", $lines);

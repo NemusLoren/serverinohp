@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { toIcs, withRange } from './to-ics.mjs';
+import { toRows, withRange } from './rows.mjs';
 
 const PROFILE = homedir() + '/.outlook-profile';
 const START = 'https://outlook.office.com/calendar/view/week';
@@ -29,6 +29,8 @@ const isoDay = (offset) => {
   d.setDate(d.getDate() + offset);
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 };
+
+const importer = (args, input) => execFileSync('php', [fileURLToPath(new URL('./import.php', import.meta.url)), ...args], { input, encoding: 'utf8' });
 
 const context = await chromium.launchPersistentContext(PROFILE, {
   headless: !login,
@@ -77,14 +79,19 @@ try {
     }
   }
 
-  const { ics, count } = toIcs(items);
-  console.log(`Calendari: ${templates.size}, eventi letti: ${count}`);
-  if (!dryRun && count) {
-    const out = execFileSync('php', [fileURLToPath(new URL('./import.php', import.meta.url))], { input: ics, encoding: 'utf8' });
-    console.log(out.trim());
-  }
+  const events = toRows(items);
+  console.log(`Calendari: ${templates.size}, eventi letti: ${events.length}`);
+  if (!dryRun) console.log(importer([], JSON.stringify({ events })).trim());
 } catch (e) {
-  console.error('Errore: ' + e.message.split('\n')[0]);
+  const reason = e.message.split('\n')[0];
+  console.error('Errore: ' + reason);
+  if (!dryRun && !login) {
+    try {
+      importer(['--error', reason], '');
+    } catch {
+      // il database non è disponibile: resta il messaggio nel journal
+    }
+  }
   process.exitCode = 1;
 } finally {
   await context.close().catch(() => {});

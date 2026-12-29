@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/agent.php';
 require_once __DIR__ . '/mail.php';
+require_once __DIR__ . '/calendar.php';
 
 function agent_tick(): void
 {
@@ -31,18 +32,20 @@ function agent_rule_events(): void
 {
     $lead = max(1, min(240, (int)state_get('agent_event_lead', '15')));
     $now = time();
-    $st = db()->prepare('SELECT id, title, starts_at FROM events WHERE all_day = 0 AND starts_at > ? AND starts_at <= ? ORDER BY starts_at');
-    $st->execute([$now, $now + $lead * 60]);
     $done = json_decode(state_get('agent_ev_notified', '[]'), true);
     $done = array_values(array_filter(is_array($done) ? $done : [], fn($x) => (int)($x['at'] ?? 0) > $now - 86400));
-    $ids = array_column($done, 'id');
-    foreach ($st->fetchAll() as $e) {
-        if (in_array((int)$e['id'], $ids, true)) {
+    $keys = array_column($done, 'key');
+    foreach (cal_events($now + 1, $now + $lead * 60 + 1) as $e) {
+        // La sincronizzazione ricrea gli eventi (cambia l'id): riconosco l'appuntamento da orario e titolo.
+        $key = md5($e['starts_at'] . '|' . $e['title']);
+        if ($e['all_day'] || $e['free'] || in_array($key, $keys, true)) {
             continue;
         }
         $min = max(1, (int)ceil(((int)$e['starts_at'] - $now) / 60));
-        if (agent_notify('⏰ Tra ' . $min . ' min (' . date('H:i', (int)$e['starts_at']) . '): ' . $e['title'])) {
-            $done[] = ['id' => (int)$e['id'], 'at' => $now];
+        $mark = ($e['level'] === 'alta' ? '★ ' : '') . ($e['teams'] ? '💻 Teams · ' : '');
+        if (agent_notify('⏰ Tra ' . $min . ' min (' . date('H:i', (int)$e['starts_at']) . '): ' . $mark . $e['title'])) {
+            $done[] = ['key' => $key, 'at' => $now];
+            $keys[] = $key;
             agent_log('promemoria_evento', 'notify', 'fatto', 'Promemoria: ' . $e['title']);
         }
     }

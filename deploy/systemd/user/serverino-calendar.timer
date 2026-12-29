@@ -1,0 +1,9 @@
+[Unit]
+Description=Serverino - calendario ogni 30 minuti
+
+[Timer]
+OnStartupSec=3min
+OnUnitInactiveSec=30min
+
+[Install]
+WantedBy=timers.target

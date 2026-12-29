@@ -7,9 +7,10 @@ $primary = [
     'todo' => ['todo.php', 'Todo', 'ic-check'],
     'mail' => ['mail.php', 'Posta', 'ic-mail'],
     'messages' => ['messages.php', 'Messaggi', 'ic-chat'],
-    'chat' => ['chat_ai.php', 'Chat AI', 'ic-spark'],
+    'calendar' => ['calendar.php', 'Calendario', 'ic-calendar'],
 ];
 $more = [
+    'chat' => ['chat_ai.php', 'Chat AI', 'ic-spark', 'Conversazioni con i modelli'],
     'agenda' => ['agenda.php', 'Agenda', 'ic-calendar', 'Eventi e importazione calendario'],
     'scheduled' => ['scheduled.php', 'Programmati', 'ic-clock', 'Invii futuri e ricorrenze'],
     'contacts' => ['contacts.php', 'Contatti', 'ic-users', 'Rubrica e preferiti'],

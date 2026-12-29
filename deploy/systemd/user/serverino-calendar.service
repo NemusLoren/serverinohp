@@ -1,0 +1,11 @@
+# Servizio UTENTE (leandro, senza sudo): legge Outlook web e prepara il commento dell'agente.
+[Unit]
+Description=Serverino - calendario Outlook e piano della giornata
+
+[Service]
+Type=oneshot
+WorkingDirectory=/var/www/home/workers/outlook
+ExecStart=-/usr/bin/node /var/www/home/workers/outlook/sync.mjs
+ExecStart=/usr/bin/php /var/www/home/workers/outlook/plan.php
+TimeoutStartSec=900
+UMask=0007

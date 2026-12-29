@@ -233,6 +233,14 @@ if (str_starts_with($action, 'agent_')) {
     go('agent.php');
 }
 
+if ($action === 'calendar_prefs') {
+    $llm = (string)($_POST['llm'] ?? 'local');
+    state_set('cal_important', mb_substr(trim((string)($_POST['important'] ?? '')), 0, 1000));
+    state_set('cal_llm', in_array($llm, ['local', 'bedrock', 'off'], true) ? $llm : 'local');
+    $_SESSION['flash'] = ['ok' => true, 'msg' => 'Preferenze salvate.'];
+    go('calendar.php');
+}
+
 if (in_array($action, ['ics_sync_save', 'ics_sync_now', 'ics_sync_off'], true)) {
     require_once __DIR__ . '/../lib/ics_sync.php';
     require_once __DIR__ . '/../lib/agent.php';

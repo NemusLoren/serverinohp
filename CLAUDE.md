@@ -56,6 +56,13 @@ Il sync aggiorna solo /var/www/home. Servizi in background (worker, bot) e confi
 - **Preferire soluzioni semplici:** PHP + SQLite + systemd. Aggiungere un altro linguaggio/runtime (es. Node per un worker) solo se serve davvero e dopo averlo detto.
 - **Prima di toccare nginx, systemd o pacchetti di sistema**, mostrare il comando e aspettare l'ok.
 
+## Calendario Outlook
+
+- `workers/outlook/sync.mjs` (Node + Playwright) legge Outlook sul web con la sessione salvata in `~/.outlook-profile` e importa in `events` (source `sync`); `plan.php` prepara il commento dell'agente.
+- Timer utente `serverino-calendar.timer` ogni 30 minuti; installazione: `bash /var/www/home/deploy/outlook-install.sh` (come leandro).
+- Accesso Microsoft scaduto: dal desktop del server `cd /var/www/home/workers/outlook && node sync.mjs --login`.
+- Priorità, spazi liberi e riepiloghi: `lib/calendar.php`; pagina `www/calendar.php`.
+
 ## Obiettivo: dashboard completa
 
 Evoluzione della Todo Hub attuale in una dashboard con menu, che integri:
