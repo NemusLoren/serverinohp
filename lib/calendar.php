@@ -12,16 +12,17 @@ const CAL_DAY_START = '09:00';
 const CAL_DAY_END = '18:00';
 const CAL_MIN_SLOT = 45 * 60;
 
-// Sostituisce gli eventi sincronizzati da oggi in poi con quelli letti da Outlook. Ritorna quanti ne ha salvati.
-function cal_import(array $events): int
+// Sostituisce gli eventi sincronizzati nell'intervallo (di norma da oggi in poi) con quelli letti da Outlook.
+function cal_import(array $events, ?int $since = null, ?int $until = null): int
 {
-    $from = strtotime('today 00:00');
+    $from = $since ?? strtotime('today 00:00');
+    $to = $until ?? PHP_INT_MAX;
     $rows = [];
     foreach ($events as $e) {
         $allDay = !empty($e['allDay']);
         $parse = fn($s) => $s ? strtotime($allDay ? substr((string)$s, 0, 10) : (string)$s) : false;
         $start = $parse($e['start'] ?? '');
-        if ($start === false || $start < $from || !empty($e['cancelled'])) {
+        if ($start === false || $start < $from || $start >= $to || !empty($e['cancelled'])) {
             continue;
         }
         $uid = (string)($e['uid'] ?? '');
@@ -38,7 +39,7 @@ function cal_import(array $events): int
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $pdo->prepare("DELETE FROM events WHERE source = 'sync' AND starts_at >= ?")->execute([$from]);
+        $pdo->prepare("DELETE FROM events WHERE source = 'sync' AND starts_at >= ? AND starts_at < ?")->execute([$from, $to]);
         $ins = $pdo->prepare("INSERT INTO events (title, starts_at, created_at, uid, ends_at, all_day, location, meta, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'sync')");
         foreach ($rows as $r) {
             $ins->execute($r);

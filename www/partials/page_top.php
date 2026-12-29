@@ -10,6 +10,7 @@ $primary = [
     'calendar' => ['calendar.php', 'Calendario', 'ic-calendar'],
 ];
 $more = [
+    'stats' => ['stats.php', 'Statistiche', 'ic-spark', 'Le tue settimane e come usare meglio il tempo'],
     'chat' => ['chat_ai.php', 'Chat AI', 'ic-spark', 'Conversazioni con i modelli'],
     'agenda' => ['agenda.php', 'Agenda', 'ic-calendar', 'Eventi e importazione calendario'],
     'scheduled' => ['scheduled.php', 'Programmati', 'ic-clock', 'Invii futuri e ricorrenze'],

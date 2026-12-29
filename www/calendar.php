@@ -17,7 +17,7 @@ $monday = strtotime(($week >= 0 ? "+$week" : (string)$week) . ' week', strtotime
 $sync = json_decode(state_get('cal_sync_status', ''), true);
 $subtitle = !is_array($sync) ? 'Outlook non ancora sincronizzato'
     : (!empty($sync['ok']) ? 'Outlook aggiornato il ' . date('d/m \a\l\l\e H:i', (int)$sync['at']) : 'Ultima sincronizzazione fallita: ' . $sync['msg']);
-$actions = '<a class="btn btn-ghost btn-sm" href="agenda.php">Aggiungi o importa</a>';
+$actions = '<a class="btn btn-ghost btn-sm" href="stats.php">Statistiche</a> <a class="btn btn-ghost btn-sm" href="agenda.php">Aggiungi o importa</a>';
 
 $next = null;
 foreach (cal_events(strtotime('today 00:00'), strtotime('+7 days')) as $e) {

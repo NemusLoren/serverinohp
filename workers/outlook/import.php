@@ -16,7 +16,19 @@ try {
         }
         exit(0);
     }
+    if (($argv[1] ?? '') === '--need-history') {
+        echo state_get('cal_history_done', '') === '' ? '1' : '0';
+        exit(0);
+    }
     $data = json_decode((string)stream_get_contents(STDIN), true);
+    if (($argv[1] ?? '') === '--history') {
+        // Solo il passato: da $weeks settimane fa a ieri.
+        $weeks = max(1, min(104, (int)($argv[2] ?? 26)));
+        $n = cal_import(is_array($data['events'] ?? null) ? $data['events'] : [], strtotime("today -$weeks weeks"), strtotime('today 00:00'));
+        state_set('cal_history_done', (string)time());
+        echo "Storico importato: $n eventi\n";
+        exit(0);
+    }
     $n = cal_import(is_array($data['events'] ?? null) ? $data['events'] : []);
     state_set('cal_sync_status', json_encode(['at' => time(), 'ok' => true, 'events' => $n]));
     echo "Importati nella dashboard: $n eventi\n";

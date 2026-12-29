@@ -16,6 +16,7 @@ const PROFILE = homedir() + '/.outlook-profile';
 const START = 'https://outlook.office.com/calendar/view/week';
 const WINDOW_DAYS = 28;
 const WINDOWS = 4; // circa 16 settimane
+const HISTORY_WEEKS = 26; // passato da recuperare, una volta sola, per le statistiche
 const login = process.argv.includes('--login');
 const dryRun = process.argv.includes('--dry-run');
 
@@ -62,26 +63,37 @@ try {
   while (Date.now() < deadline && !(lastSeen && Date.now() - lastSeen > 20_000)) await sleep(1000);
   if (!templates.size) throw new Error('Nessun calendario ricevuto: probabilmente l\'accesso è scaduto (rifai con --login).');
 
-  const items = [];
-  for (const t of templates.values()) {
-    const headers = Object.fromEntries(Object.entries(t.headers)
-      .filter(([k]) => !k.startsWith(':') && !['content-length', 'cookie', 'host'].includes(k)));
-    for (let w = 0; w < WINDOWS; w++) {
-      const payload = withRange(t.payload, isoDay(w * WINDOW_DAYS), isoDay((w + 1) * WINDOW_DAYS));
-      if (t.inHeader) headers['x-owa-urlpostdata'] = encodeURIComponent(payload);
-      const res = await context.request.post(t.url, { headers, data: t.inHeader ? undefined : payload });
-      const body = res.ok() ? (await res.json())?.Body : null;
-      // Se manca anche un solo pezzo non importo nulla: l'importazione sostituisce tutti gli eventi futuri.
-      if (!Array.isArray(body?.Items) || body.ResponseClass === 'Error') {
-        throw new Error(`Outlook ha rifiutato la richiesta (HTTP ${res.status()} ${body?.ResponseCode || ''}).`);
+  // Legge una finestra di giorni (rispetto a oggi) da tutti i calendari.
+  const fetchRange = async (fromDay, toDay) => {
+    const items = [];
+    for (const t of templates.values()) {
+      const headers = Object.fromEntries(Object.entries(t.headers)
+        .filter(([k]) => !k.startsWith(':') && !['content-length', 'cookie', 'host'].includes(k)));
+      for (let day = fromDay; day < toDay; day += WINDOW_DAYS) {
+        const payload = withRange(t.payload, isoDay(day), isoDay(Math.min(day + WINDOW_DAYS, toDay)));
+        if (t.inHeader) headers['x-owa-urlpostdata'] = encodeURIComponent(payload);
+        const res = await context.request.post(t.url, { headers, data: t.inHeader ? undefined : payload });
+        const body = res.ok() ? (await res.json())?.Body : null;
+        // Se manca anche un solo pezzo non importo nulla: l'importazione sostituisce gli eventi dell'intervallo.
+        if (!Array.isArray(body?.Items) || body.ResponseClass === 'Error') {
+          throw new Error(`Outlook ha rifiutato la richiesta (HTTP ${res.status()} ${body?.ResponseCode || ''}).`);
+        }
+        items.push(...body.Items);
       }
-      items.push(...body.Items);
     }
-  }
+    return items;
+  };
 
+  const items = await fetchRange(0, WINDOWS * WINDOW_DAYS);
   const events = toRows(items);
   console.log(`Calendari: ${templates.size}, eventi letti: ${events.length}`);
-  if (!dryRun) console.log(importer([], JSON.stringify({ events })).trim());
+  if (!dryRun) {
+    console.log(importer([], JSON.stringify({ events })).trim());
+    if (process.argv.includes('--history') || importer(['--need-history'], '').trim() === '1') {
+      const past = toRows(await fetchRange(-HISTORY_WEEKS * 7, 0));
+      console.log(importer(['--history', String(HISTORY_WEEKS)], JSON.stringify({ events: past })).trim());
+    }
+  }
 } catch (e) {
   const reason = e.message.split('\n')[0];
   console.error('Errore: ' + reason);
