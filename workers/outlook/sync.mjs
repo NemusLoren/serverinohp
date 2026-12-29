@@ -1,0 +1,91 @@
+// Legge il calendario da Outlook sul web (sessione salvata) e lo importa nella dashboard.
+// Uso (come leandro):  node sync.mjs             legge e importa
+//                      node sync.mjs --dry-run   legge e conta, senza toccare il database
+//                      node sync.mjs --login     apre la finestra per rifare l'accesso (dal desktop)
+// La pagina fa le sue richieste; qui si ripetono cambiando solo le date. Token e cookie restano in memoria
+// e nel profilo del browser: non vengono mai scritti altrove né stampati.
+
+import { chromium } from 'playwright';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, chmodSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { toIcs, withRange } from './to-ics.mjs';
+
+const PROFILE = homedir() + '/.outlook-profile';
+const START = 'https://outlook.office.com/calendar/view/week';
+const WINDOW_DAYS = 28;
+const WINDOWS = 4; // circa 16 settimane
+const login = process.argv.includes('--login');
+const dryRun = process.argv.includes('--dry-run');
+
+process.umask(0o077);
+mkdirSync(PROFILE, { recursive: true });
+chmodSync(PROFILE, 0o700);
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const isoDay = (offset) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+};
+
+const context = await chromium.launchPersistentContext(PROFILE, {
+  headless: !login,
+  viewport: login ? null : { width: 1400, height: 900 },
+  serviceWorkers: 'block',
+});
+
+try {
+  // Una richiesta per ogni calendario mostrato dalla pagina.
+  const templates = new Map();
+  let lastSeen = 0;
+  context.on('request', async (req) => {
+    if (!req.url().includes('action=GetCalendarView')) return;
+    try {
+      const headers = await req.allHeaders();
+      const inHeader = headers['x-owa-urlpostdata'];
+      const payload = inHeader ? decodeURIComponent(inHeader) : req.postData() || '';
+      const key = payload.replace(/"Range(Start|End)"\s*:\s*"[^"]*"/g, '');
+      templates.set(key, { url: req.url(), headers, payload, inHeader: Boolean(inHeader) });
+      lastSeen = Date.now();
+    } catch {
+      // richiesta annullata dalla pagina
+    }
+  });
+
+  const page = context.pages()[0] || (await context.newPage());
+  await page.goto(START);
+  const deadline = Date.now() + (login ? 10 : 2) * 60_000;
+  while (Date.now() < deadline && !(lastSeen && Date.now() - lastSeen > 20_000)) await sleep(1000);
+  if (!templates.size) throw new Error('Nessun calendario ricevuto: probabilmente l\'accesso è scaduto (rifai con --login).');
+
+  const items = [];
+  for (const t of templates.values()) {
+    const headers = Object.fromEntries(Object.entries(t.headers)
+      .filter(([k]) => !k.startsWith(':') && !['content-length', 'cookie', 'host'].includes(k)));
+    for (let w = 0; w < WINDOWS; w++) {
+      const payload = withRange(t.payload, isoDay(w * WINDOW_DAYS), isoDay((w + 1) * WINDOW_DAYS));
+      if (t.inHeader) headers['x-owa-urlpostdata'] = encodeURIComponent(payload);
+      const res = await context.request.post(t.url, { headers, data: t.inHeader ? undefined : payload });
+      const body = res.ok() ? (await res.json())?.Body : null;
+      // Se manca anche un solo pezzo non importo nulla: l'importazione sostituisce tutti gli eventi futuri.
+      if (!Array.isArray(body?.Items) || body.ResponseClass === 'Error') {
+        throw new Error(`Outlook ha rifiutato la richiesta (HTTP ${res.status()} ${body?.ResponseCode || ''}).`);
+      }
+      items.push(...body.Items);
+    }
+  }
+
+  const { ics, count } = toIcs(items);
+  console.log(`Calendari: ${templates.size}, eventi letti: ${count}`);
+  if (!dryRun && count) {
+    const out = execFileSync('php', [fileURLToPath(new URL('./import.php', import.meta.url))], { input: ics, encoding: 'utf8' });
+    console.log(out.trim());
+  }
+} catch (e) {
+  console.error('Errore: ' + e.message.split('\n')[0]);
+  process.exitCode = 1;
+} finally {
+  await context.close().catch(() => {});
+}
