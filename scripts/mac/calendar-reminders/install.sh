@@ -3,8 +3,14 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PLIST="$HOME/Library/LaunchAgents/com.nemus.calendar-reminders.plist"
-echo "Incolla il codice generato nella pagina Calendario (non viene mostrato):"
-security add-generic-password -U -s serverino-calendar -a "$USER" -w
+# Il codice si prende dagli appunti: va bene anche se hai copiato tutta la riga.
+TOKEN="$(pbpaste | grep -oE '[0-9a-f]{48}' | head -1 || true)"
+if [ -z "$TOKEN" ]; then
+  echo "Negli appunti non c'è il codice. Copialo dalla pagina Calendario e rilancia questo script." >&2
+  exit 1
+fi
+# Passato a «security» da stdin, così non compare nell'elenco dei processi.
+printf 'add-generic-password -U -s serverino-calendar -a "%s" -w %s\n' "$USER" "$TOKEN" | security -i
 bash "$HERE/sync.sh"
 mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 cat > "$PLIST" <<PL
