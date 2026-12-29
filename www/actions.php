@@ -233,6 +233,13 @@ if (str_starts_with($action, 'agent_')) {
     go('agent.php');
 }
 
+if ($action === 'calendar_token') {
+    $token = bin2hex(random_bytes(24));
+    state_set('cal_feed_hash', hash('sha256', $token)); // conservo solo l'impronta
+    $_SESSION['flash'] = ['ok' => true, 'msg' => 'Codice per il Mac (lo vedi solo ora): ' . $token];
+    go('calendar.php');
+}
+
 if ($action === 'calendar_prefs') {
     $llm = (string)($_POST['llm'] ?? 'local');
     state_set('cal_important', mb_substr(trim((string)($_POST['important'] ?? '')), 0, 1000));

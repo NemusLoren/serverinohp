@@ -104,4 +104,14 @@ require __DIR__ . '/partials/page_top.php';
   </form>
   <p class="muted" style="margin:0;font-size:13px">Priorità alta: riunioni Teams, importanza alta o le parole qui sopra. Promemoria e riepiloghi arrivano su Telegram (orari nelle <a href="settings.php#riepiloghi">Impostazioni</a>).</p>
 </section>
+
+<section class="widget">
+  <div class="widget-head"><h2 class="widget-title">Promemoria sul Mac</h2></div>
+  <p class="muted" style="margin:0;font-size:13px">Genera il codice che lo script del Mac usa per leggere il calendario. Generarne uno nuovo annulla il precedente.</p>
+  <form method="post" action="actions.php">
+    <input type="hidden" name="action" value="calendar_token">
+    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+    <button class="btn btn-ghost btn-sm" type="submit"><?= state_get('cal_feed_hash', '') === '' ? 'Genera codice' : 'Genera un codice nuovo' ?></button>
+  </form>
+</section>
 <?php require __DIR__ . '/partials/page_bottom.php'; ?>
